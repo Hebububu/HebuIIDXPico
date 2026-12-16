@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>회전식 키보드 모듈 정투상도</title>
+<meta name="claude:search" content="리듬게임 컨트롤러의 회전식 키보드 모듈 구조를 보여 주는 기술 도면 페이지. 턴테이블이 고정된 베이스 하우징에 키보드 모듈을 포고 핀으로 끼우고, 1P와 2P 전환 시 베이스를 180도 돌리고 키보드 모듈만 다시 돌려 끼우는 과정을 평면도, 정면 단면도, 단계별 그림, 핀 배치표로 보여 준다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--ink:light-dark(#13242e,#e8eef0);--mute:light-dark(#5d6b72,#93a4ac);--base:light-dark(#1d5fae,#5aa2f0);--basef:light-dark(#dbe8f7,#122a44);--kb:light-dark(#c85a00,#ff9a3c);--kbf:light-dark(#fde6cf,#3d2510);--db:light-dark(#d6127e,#ff5fb0);--dbf:light-dark(#fbd3e8,#4a1430)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1100px;margin:0 auto;padding:28px 16px 60px}
+h1{font-size:clamp(30px,5vw,46px);line-height:1.05;font-weight:800;margin:0 0 12px}
+h2{font-size:22px;margin:44px 0 6px}
+h3{font-size:17px;margin:0 0 4px}
+p,li{max-width:72ch}
+.lead{font-size:17px;margin:0 0 16px}
+figure{margin:12px 0 0}
+svg{width:100%;height:auto;display:block}
+figcaption{color:var(--mute);font-size:14px;margin-top:6px}
+.legend{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:14px;margin:8px 0 18px}
+.legend span::before{content:"";display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-2px;border:1.5px solid}
+.l-b::before{background:var(--basef);border-color:var(--base)!important}
+.l-k::before{background:var(--kbf);border-color:var(--kb)!important}
+.l-d::before{background:var(--dbf);border-color:var(--db)!important}
+.tri{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px}
+.tri p{font-size:14px;margin:4px 0 0}
+table{border-collapse:collapse;width:100%;max-width:760px;font-size:15px}
+th,td{text-align:left;padding:6px 10px;border-bottom:1px solid color-mix(in srgb,var(--ink) 18%,transparent)}
+th{font-weight:600}
+.note{font-size:14px;color:var(--mute)}
+svg text{fill:currentColor;font-family:Overpass,system-ui,sans-serif}
+.b{fill:var(--basef);stroke:var(--base)}.k{fill:var(--kbf);stroke:var(--kb)}.d{fill:var(--db)}.do{fill:none;stroke:var(--db);stroke-dasharray:2 1.3}
+</style>
+</head>
+<body>
+<main>
+<h1>회전식 키보드 모듈 정투상도</h1>
+<p class="lead">턴테이블과 메인보드는 <b>베이스 하우징</b>(파랑)에 고정합니다. <b>키보드 모듈</b>(주황)만 위로 빼서 분리합니다. 2P로 바꿀 때는 베이스 전체를 180° 돌리고, 키보드 모듈만 다시 180° 돌려 끼웁니다. 접점은 베이스의 포고 핀 한 세트뿐입니다. 키보드 모듈 밑면에는 같은 신호의 패드 두 세트(A, B)를 서로 180° 대칭 위치에 둡니다.</p>
+<div class="legend"><span class="l-b">베이스 하우징 · 메인보드</span><span class="l-k">키보드 모듈 (분리·회전)</span><span class="l-d">포고 핀 · 패드</span></div>
+
+<h2>1. 평면도와 정면 단면도 (1P)</h2>
+<figure>
+<svg viewBox="0 0 480 392" role="img" aria-label="1P 평면도와 A-A 단면. 베이스 하우징 왼쪽에 턴테이블, 오른쪽 베이에 키보드 모듈. 베이스 메인보드의 포고 핀이 키보드 모듈의 패드 A에 닿고, 반대쪽 대각 위치의 패드 B는 쉰다." font-size="6.2">
+<text x="10" y="12" font-weight="800" font-size="7.5">평면도 (위에서 본 모습, 아래쪽이 연주자)</text>
+<!-- base -->
+<rect x="10" y="20" width="450" height="250" rx="6" class="b" stroke-width="1.1"/>
+<circle cx="135" cy="145" r="109" fill="none" style="stroke:var(--base)" stroke-width="0.8"/>
+<circle cx="135" cy="145" r="5" fill="none" style="stroke:var(--base)" stroke-width="0.6"/>
+<text x="135" y="118" text-anchor="middle" font-weight="600">턴테이블 (베이스에 고정)</text>
+<text x="135" y="128" text-anchor="middle">디스크 Ø218</text>
+<text x="204" y="94">내부 케이블</text><text x="204" y="102">(센서 I2C + TT LED)</text>
+<!-- USB -->
+<rect x="458" y="52" width="5" height="12" fill="currentColor"/>
+<text x="465" y="61" font-size="5.4">USB</text><text x="465" y="68" font-size="5.4">-C</text>
+<!-- keyboard module -->
+<rect x="262" y="32" width="190" height="226" rx="4" class="k" stroke-width="1.1"/>
+<g fill="none" stroke="currentColor" stroke-width="0.6">
+<rect x="297" y="88" width="14" height="14"/><rect x="323" y="88" width="14" height="14"/><rect x="377" y="88" width="14" height="14"/><rect x="403" y="88" width="14" height="14"/>
+<rect x="304.5" y="114" width="23" height="40"/><rect x="345.5" y="114" width="23" height="40"/><rect x="386.5" y="114" width="23" height="40"/>
+<rect x="284" y="170" width="23" height="40"/><rect x="325" y="170" width="23" height="40"/><rect x="366" y="170" width="23" height="40"/><rect x="407" y="170" width="23" height="40"/>
+</g>
+<text x="357" y="228" text-anchor="middle" font-weight="600" style="fill:var(--kb)">키보드 모듈 (MX 11키, 수동 보드)</text>
+<!-- internal cable -->
+<polyline points="140,150 200,150 200,70 282,70" fill="none" style="stroke:var(--base)" stroke-width="0.6" stroke-dasharray="3 1.5"/>
+<!-- base main board hidden -->
+<rect x="282" y="36" width="72" height="44" fill="none" style="stroke:var(--base)" stroke-width="1.2" stroke-dasharray="3 1.5"/>
+<!-- pads -->
+<rect x="291.5" y="43" width="21" height="7" class="d"/>
+<rect x="401.5" y="240" width="21" height="7" class="do" stroke-width="0.8"/>
+<circle cx="357" cy="145" r="1.6" fill="currentColor"/>
+<line x1="302" y1="46.5" x2="412" y2="243.5" stroke="currentColor" stroke-width="0.3" stroke-dasharray="1 1.5" opacity=".6"/>
+<!-- magnets -->
+<g fill="none" stroke="currentColor" stroke-width="0.7"><circle cx="270" cy="145" r="3"/><circle cx="444" cy="145" r="3"/></g>
+<!-- callouts -->
+<g stroke="currentColor" stroke-width="0.4" fill="none">
+<polyline points="282,36 270,6 290,6"/>
+<polyline points="312.5,46.5 330,58 350,58"/>
+<polyline points="422.5,247 440,282 446,282"/>
+<polyline points="444,148 470,160"/>
+</g>
+<text x="292" y="8">베이스 메인보드 (Pico) · 숨은선</text>
+<text x="352" y="60" style="fill:var(--db)" font-weight="600">패드 A ← 포고 접촉 (1P)</text>
+<text x="446" y="288" text-anchor="end" style="fill:var(--db)">패드 B (1P에서는 쉼)</text>
+<text x="446" y="296" text-anchor="end" class="m">A와 모듈 중심 기준 180° 대칭</text>
+<text x="472" y="168" text-anchor="end">자석</text>
+<!-- section line -->
+<line x1="4" y1="46.5" x2="476" y2="46.5" stroke="currentColor" stroke-width="0.5" stroke-dasharray="8 2 1.5 2"/>
+<text x="4" y="43">A</text><text x="476" y="43" text-anchor="end">A</text>
+<!-- section -->
+<text x="10" y="316" font-weight="800" font-size="7.5">A–A 단면 (개략 높이)</text>
+<line x1="4" y1="380" x2="476" y2="380" stroke="currentColor" stroke-width="0.6"/>
+<path d="M10 340V380H460V340H458V378H12V340Z" style="fill:var(--base)"/>
+<rect x="12" y="340" width="246" height="4" class="b" stroke-width="0.6"/>
+<text x="135" y="362" text-anchor="middle">턴테이블부 (센서 · 베어링 · LED)</text>
+<!-- module -->
+<rect x="262" y="352" width="190" height="1.6" style="fill:var(--kb)"/>
+<rect x="262" y="345.5" width="190" height="1.5" style="fill:var(--kb)" opacity=".6"/>
+<g fill="none" stroke="currentColor" stroke-width="0.5"><rect x="297" y="331" width="14" height="9"/><rect x="323" y="331" width="14" height="9"/><rect x="377" y="331" width="14" height="9"/><rect x="403" y="331" width="14" height="9"/></g>
+<rect x="291.5" y="353.6" width="21" height="1" class="d"/>
+<!-- base board + pogo -->
+<rect x="282" y="364" width="72" height="1.6" style="fill:var(--base)"/>
+<g style="stroke:var(--db)" stroke-width="0.9"><line x1="295" y1="364" x2="295" y2="354.6"/><line x1="302" y1="364" x2="302" y2="354.6"/><line x1="309" y1="364" x2="309" y2="354.6"/></g>
+<g stroke="currentColor" stroke-width="0.4" fill="none"><polyline points="354,365 368,370 380,370"/><polyline points="452,353 462,327 466,327"/></g>
+<text x="382" y="372">메인보드 + 포고 16핀 ↑</text>
+<text x="472" y="322" text-anchor="end" style="fill:var(--kb)">키보드 모듈 (PCB · 플레이트 · 키캡)</text>
+</svg>
+<figcaption>턴테이블 디스크(Ø218)와 키 간격은 원작 기준입니다. 베이스(450 × 250)와 모듈(190 × 226), 높이는 예시값입니다. 패드 A와 B의 위치, 자석 2개는 모두 모듈 중심(점)에 대해 180° 대칭이어서, 어느 방향으로 끼워도 맞습니다.</figcaption>
+</figure>
+
+<h2>2. 1P → 2P 전환 순서</h2>
+<div class="tri">
+<figure>
+<h3>① 1P</h3>
+<svg viewBox="0 0 240 150" role="img" aria-label="1P: 턴테이블 왼쪽, 키보드 오른쪽, 패드 A가 포고에 닿음." font-size="9">
+<g id="u1">
+<rect x="10" y="10" width="220" height="120" rx="4" class="b"/>
+<rect x="14" y="14" width="108" height="112" fill="none" style="stroke:var(--base)" opacity=".5"/>
+<circle cx="68" cy="70" r="48" fill="none" style="stroke:var(--base)"/>
+<text x="68" y="74" text-anchor="middle">TT</text>
+<g transform="translate(176 70)">
+<rect x="-50" y="-54" width="100" height="108" rx="3" class="k"/>
+<g fill="none" stroke="currentColor" stroke-width="0.7">
+<rect x="-33" y="-44" width="8" height="8"/><rect x="-17" y="-44" width="8" height="8"/><rect x="9" y="-44" width="8" height="8"/><rect x="25" y="-44" width="8" height="8"/>
+<rect x="-28" y="-22" width="12" height="20"/><rect x="-6" y="-22" width="12" height="20"/><rect x="16" y="-22" width="12" height="20"/>
+<rect x="-39" y="8" width="12" height="20"/><rect x="-17" y="8" width="12" height="20"/><rect x="5" y="8" width="12" height="20"/><rect x="27" y="8" width="12" height="20"/>
+</g>
+<text x="-14" y="42" style="fill:var(--kb)" font-weight="800">KEY</text>
+<rect x="-35" y="-52" width="14" height="5" class="d"/><text x="-17" y="-47" font-size="7" style="fill:var(--db)">A</text>
+<rect x="21" y="47" width="14" height="5" class="do"/><text x="13" y="52" font-size="7" style="fill:var(--db)">B</text>
+</g>
+</g>
+<text x="120" y="146" text-anchor="middle" class="m">▼ 연주자</text>
+</svg>
+<p>평소 상태입니다. 베이스 포고가 패드 A에 닿습니다.</p>
+</figure>
+<figure>
+<h3>② 베이스 전체를 180° 회전</h3>
+<svg viewBox="0 0 240 150" role="img" aria-label="베이스 전체를 180도 돌린 상태: 턴테이블은 오른쪽으로 갔지만 키보드가 거꾸로 놓임." font-size="9">
+<g transform="rotate(180 120 70)">
+<rect x="10" y="10" width="220" height="120" rx="4" class="b"/>
+<rect x="14" y="14" width="108" height="112" fill="none" style="stroke:var(--base)" opacity=".5"/>
+<circle cx="68" cy="70" r="48" fill="none" style="stroke:var(--base)"/>
+<text x="68" y="74" text-anchor="middle">TT</text>
+<g transform="translate(176 70)">
+<rect x="-50" y="-54" width="100" height="108" rx="3" class="k"/>
+<g fill="none" stroke="currentColor" stroke-width="0.7">
+<rect x="-33" y="-44" width="8" height="8"/><rect x="-17" y="-44" width="8" height="8"/><rect x="9" y="-44" width="8" height="8"/><rect x="25" y="-44" width="8" height="8"/>
+<rect x="-28" y="-22" width="12" height="20"/><rect x="-6" y="-22" width="12" height="20"/><rect x="16" y="-22" width="12" height="20"/>
+<rect x="-39" y="8" width="12" height="20"/><rect x="-17" y="8" width="12" height="20"/><rect x="5" y="8" width="12" height="20"/><rect x="27" y="8" width="12" height="20"/>
+</g>
+<text x="-14" y="42" style="fill:var(--kb)" font-weight="800">KEY</text>
+<rect x="-35" y="-52" width="14" height="5" class="d"/>
+<rect x="21" y="47" width="14" height="5" class="do"/>
+</g>
+</g>
+<text x="120" y="146" text-anchor="middle" class="m">▼ 연주자</text>
+</svg>
+<p>턴테이블은 오른쪽으로 가지만, 키가 거꾸로 놓입니다.</p>
+</figure>
+<figure>
+<h3>③ 키보드 모듈만 빼서 180° 돌려 끼움 = 2P</h3>
+<svg viewBox="0 0 240 150" role="img" aria-label="2P: 키보드 모듈만 다시 돌려 끼워 키 방향이 정상, 턴테이블 오른쪽, 패드 B가 포고에 닿음." font-size="9">
+<g transform="rotate(180 120 70)">
+<rect x="10" y="10" width="220" height="120" rx="4" class="b"/>
+<rect x="14" y="14" width="108" height="112" fill="none" style="stroke:var(--base)" opacity=".5"/>
+<circle cx="68" cy="70" r="48" fill="none" style="stroke:var(--base)"/>
+</g>
+<text x="172" y="74" text-anchor="middle">TT</text>
+<g transform="translate(64 70)">
+<rect x="-50" y="-54" width="100" height="108" rx="3" class="k"/>
+<g fill="none" stroke="currentColor" stroke-width="0.7">
+<rect x="-33" y="-44" width="8" height="8"/><rect x="-17" y="-44" width="8" height="8"/><rect x="9" y="-44" width="8" height="8"/><rect x="25" y="-44" width="8" height="8"/>
+<rect x="-28" y="-22" width="12" height="20"/><rect x="-6" y="-22" width="12" height="20"/><rect x="16" y="-22" width="12" height="20"/>
+<rect x="-39" y="8" width="12" height="20"/><rect x="-17" y="8" width="12" height="20"/><rect x="5" y="8" width="12" height="20"/><rect x="27" y="8" width="12" height="20"/>
+</g>
+<text x="-14" y="42" style="fill:var(--kb)" font-weight="800">KEY</text>
+<rect x="-35" y="-52" width="14" height="5" class="do"/><text x="-17" y="-47" font-size="7" style="fill:var(--db)">A</text>
+<rect x="21" y="47" width="14" height="5" class="d"/><text x="13" y="52" font-size="7" style="fill:var(--db)">B</text>
+</g>
+<text x="120" y="146" text-anchor="middle" class="m">▼ 연주자</text>
+</svg>
+<p>키 방향이 정상으로 돌아오고, 이번에는 포고가 패드 B에 닿습니다.</p>
+</figure>
+</div>
+<p>연주자가 보기에 키보드 모듈은 1P와 2P에서 방향이 같습니다. 베이스만 돌아갔을 뿐입니다. 패드 A와 B는 같은 신호를 병렬로 연결하므로, <b>펌웨어는 1P/2P를 구분할 필요가 없습니다.</b> 턴테이블도 수직축으로 돌았을 뿐 뒤집히지 않았으므로 회전 방향 설정이 그대로입니다.</p>
+
+<h2>3. 포고 16핀 배치 (2 × 8, 2.54mm)</h2>
+<div class="scroll">
+<table>
+<thead><tr><th>핀</th><th>신호</th><th>비고</th></tr></thead>
+<tbody>
+<tr><td>1, 8, 16</td><td>GND</td><td>양 끝과 중간에 둬서 비스듬히 닿아도 GND가 먼저 닿게 함</td></tr>
+<tr><td>2</td><td>+5V_KEY</td><td>키 LED 전원. 폴리퓨즈 + 로드 스위치(돌입 전류 방지)</td></tr>
+<tr><td>3</td><td>KEY_LED_DIN</td><td>GPIO13 → 5V 버퍼 → 직렬 33Ω</td></tr>
+<tr><td>4–7, 9–15</td><td>BTN1–BTN11</td><td>원작 GPIO 그대로 (8,7,6,5,4,3,2,12,11,10,9). 내부 풀업, 스위치는 GND로 연결</td></tr>
+</tbody>
+</table>
+</div>
+<p class="note">모든 접점에 ESD 보호 다이오드를 둡니다. 스프링 핀은 고정된 베이스 쪽에, 평판 패드(ENIG)는 분리되는 모듈 쪽에 둡니다. 모듈의 힘은 베이와 자석이 받고, 포고는 전기 접점 역할만 합니다.</p>
+</main>
+</body>
+</html>
