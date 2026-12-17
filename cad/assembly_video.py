@@ -22,30 +22,47 @@ import housing as H
 OUT = Path(__file__).resolve().parent.parent / "out" / "housing"
 FONT = "C:/Windows/Fonts/malgun.ttf"
 
-# (자막, [(유닛, 부품 이름), ...]) — 이름은 housing.build_*_unit()의 이름과 같아야 한다
+# (자막, [부품 이름 또는 (부품 이름, -1)]) — 이름은 housing.build_*_unit()의 이름과 같아야 한다.
+# -1은 아래에서 올라오는 부품 (밑에서 박는 나사, 밑판 밑에 붙이는 발).
 TT_STEPS = [
-    ("턴테이블 밑판 + 턱 (스타디움 정렬 핀 · 자석 · 패드 보드)",
+    ("턴테이블 통짜 밑판 15mm + 턱 (스타디움 정렬 핀 · 이음 자석 · 패드 보드)",
      ["(a) 밑판 + 턱", "패드 보드 2x8", "정렬 핀 스타디움 4×10 ×2", "자석 ×2"]),
-    ("받침 기둥 + 센서 보드 AS5600", ["받침 기둥", "센서 보드 AS5600"]),
-    ("상부 케이스 (내부 채움)", ["(b) 상부 케이스"]),
-    ("받침 선반 Ø260 (45° 경사) + LED 링", ["LED 링", "받침 선반 Ø260"]),
-    ("베어링 시트 (원작 Jumbo 2B)", ["베어링 시트 (원작 2B)"]),
-    ("회전부: 자석 시트 + 6705-2RS ×2 + 원반 시트",
-     ["자석 시트 (원작 2B)", "자석 5×2", "6705-2RS 25×32×4 ×2", "원반 시트 (원작 2B)"]),
-    ("원반 Ø220 (3mm 검정 아크릴)", ["원반 Ø220 (검정 아크릴)"]),
+    ("받침 기둥 + 센서 보드 AS5600 + 인서트 · 기둥 고정 렌치볼트 (밑에서) · 너트",
+     ["받침 기둥", "받침 기둥 인서트 ×4", "센서 보드 AS5600", "받침 기둥 너트 M3 ×4", ("받침 기둥 나사 ×4", -1)]),
+    ("7선 리본 케이블 (센서 4 + LED 3) → 턱의 패드 보드", ["7선 리본 케이블 (센서 4 + LED 3)"]),
+    ("상부 케이스 (내부 채움, 밑판 단차에 끼움) + ① 너트 (밑에서) · ② 너트 (위에서) · ② 밑판 렌치볼트 (밑에서)",
+     [("① 너트 M3 ×4", -1), "(b) 상부 케이스", "② 너트 M3 (턴테이블)", ("② 밑판 나사 ×11", -1)]),
+    ("받침 선반 Ø260 + LED 링 + 인서트 · 고정 렌치볼트 (밑에서)",
+     ["LED 링", "받침 선반 인서트 ×4", "받침 선반 Ø260", ("받침 선반 나사 ×4", -1)]),
+    ("베어링 시트 (원작 Jumbo 2B) + M3×8 버튼 ×4", ["베어링 시트 (원작 2B)", "베어링 시트 나사 M3×8 버튼 ×4"]),
+    ("회전부: 자석 시트 (자석 5×2 · M3 너트) + 6705-2RS ×2 + 원반 시트, M2.5 나사·너트",
+     ["자석 시트 (원작 2B)", "자석 5×2", "원반 너트 M3 ×4", "6705-2RS 25×32×4 ×2", "원반 시트 (원작 2B)",
+      "회전부 나사 M2.5×5", "회전부 너트 M2.5"]),
+    ("원반 Ø220 (3mm 검정 아크릴) + M3×12 버튼 ×4", ["원반 Ø220 (검정 아크릴)", "원반 나사 M3×12 버튼 ×4"]),
     ("스킨 시트", ["스킨 (턴테이블)"]),
-    ("아크릴 상판 (45° 모따기)", ["(c) 아크릴 상판"]),
+    ("아크릴 상판 5mm (45° 모따기) + ① 상판 나사 ×4", ["(c) 아크릴 상판", "① 상판 나사 ×4"]),
+    ("실리콘 발 ×4 (밑면)", [("실리콘 발 ×4 (턴테이블)", -1)]),
 ]
 KEY_STEPS = [
-    ("키 유닛 밑판 + 빈 끝 받침", ["(a) 밑판", "빈 끝 받침 (제안)"]),
-    ("메인 PCB (Pico · USB-C · 핫스왑 소켓 · 포고 2×8)",
-     ["메인 PCB 1.6", "Pico", "USB-C", "핫스왑 소켓", "포고 2x8 ×2"]),
+    ("키 유닛 통짜 밑판 15mm + 빈 끝 받침 + 실리콘 발 ×4 + PCB 밑 흡음 폼",
+     ["(a) 밑판", "빈 끝 받침 (제안)", ("실리콘 발 ×4 (키)", -1), "PCB 밑 흡음 폼"]),
+    ("메인 PCB (Pico · USB-C · 핫스왑 소켓 · 포고 2×8) + ③ PCB 나사 M2×4 (밑에서)",
+     ["메인 PCB 1.6", "Pico", "USB-C", "핫스왑 소켓", "포고 2x8 ×2", ("③ PCB 나사 M2×4 ×6", -1)]),
     ("MX 스위치 ×11 + 2U 스태빌라이저 ×7", ["MX 스위치 ×11", "2U 스태빌 ×7"]),
-    ("상부 케이스 + 베젤 (산와 OBSA-45UK 외형)", ["(b) 상부 케이스 + 베젤"]),
+    ("상부 케이스 + 베젤 + 이음 자석 ×4 · ① 너트 (밑에서) · ②·손나사 너트 (위에서)",
+     ["이음 자석 ×4 (키 유닛)", ("① 너트 M3 ×4", -1), "(b) 상부 케이스 + 베젤", "② 너트 M3 (키)", "손나사 너트 M3 ×4"]),
+    ("② 밑판 렌치볼트 ×11 + 빈 끝 받침 손나사 ×2 (밑에서)",
+     [("② 밑판 나사 ×11", -1), ("빈 끝 받침 손나사 ×2", -1)]),
     ("스킨 시트", ["스킨 (키)"]),
-    ("아크릴 상판", ["(c) 아크릴 상판"]),
+    ("아크릴 상판 5mm + ① 상판 나사 ×4", ["(c) 아크릴 상판", "① 상판 나사 ×4"]),
     ("키캡 ×7 + 보조 키캡 ×4", ["키캡 ×7 (8001)", "보조 키캡 ×4"]),
 ]
+JOIN_PARTS = [("결합 손나사 ×2", -1)]   # 결합 뒤 밑에서 조임 (키 유닛 목록에 있음)
+
+
+def entries(names):
+    return [(n, 1) if isinstance(n, str) else n for n in names]
+
 
 KEY_OFFSET = np.array([170.0, 0.0, 0.0])   # 키 유닛을 조립하는 자리 (옆)
 DROP = 70.0                                # 부품이 떨어지기 시작하는 높이
@@ -124,28 +141,32 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     pl.open_movie(str(movie), framerate=fps, quality=8, macro_block_size=2)
 
-    steps = [("tt", c, names) for c, names in TT_STEPS] + [("key", c, names) for c, names in KEY_STEPS]
+    steps = [("tt", c, entries(n)) for c, n in TT_STEPS] + [("key", c, entries(n)) for c, n in KEY_STEPS]
+    used = {(u, n) for u, _, es in steps for n, _ in es} | {("key", n) for n, _ in JOIN_PARTS}
+    missing = sorted(set(actors) - used)
+    assert not missing, f"영상 단계에 빠진 부품: {missing}"
     total = len(steps) + 1
     key_pos = KEY_OFFSET.copy()
+    n_drop, n_hold = int(t_step * fps), int(t_hold * fps)
 
     def key_actors():
         return [act for (u, _), act in actors.items() if u == "key"]
 
-    for i, (unit, cap, names) in enumerate(steps, 1):
-        set_caption(f"{i}/{total}  {cap}")
-        acts = [actors[(unit, n)] for n in names]
-        base = key_pos if unit == "key" else np.zeros(3)
-        n_drop, n_hold = int(t_step * fps), int(t_hold * fps)
+    def drop_in(acts_signs, base):
         for f in range(n_drop + n_hold):
             z = DROP * (1 - ease(f / n_drop))
-            for act in acts:
+            for act, sign in acts_signs:
                 act.SetVisibility(True)
-                act.SetPosition(*(base + [0, 0, z]))
+                act.SetPosition(*(base + [0, 0, sign * z]))
             pl.write_frame()
 
-    # 결합: 키 유닛을 들어 올려 옮긴 뒤 턱 위로 내려놓는다
-    set_caption(f"{total}/{total}  결합: 키 유닛 립을 턴테이블 유닛 턱 위에 내려놓고 바닥 손나사 2개로 고정")
-    n1, n2, n_hold = int(t_join * 0.65 * fps), int(t_join * 0.35 * fps), int(t_hold * 2 * fps)
+    for i, (unit, cap, es) in enumerate(steps, 1):
+        set_caption(f"{i}/{total}  {cap}")
+        drop_in([(actors[(unit, n)], sign) for n, sign in es], key_pos if unit == "key" else np.zeros(3))
+
+    # 결합: 키 유닛을 들어 올려 옮긴 뒤 턱 위로 내려놓고, 밑에서 손나사 2개를 조인다
+    set_caption(f"{total}/{total}  결합: 키 유닛 립을 턴테이블 유닛 턱 위에 내려놓고 바닥 손나사 2개 (DIN 653)로 고정")
+    n1, n2 = int(t_join * 0.65 * fps), int(t_join * 0.35 * fps)
     lift = 30.0
     for f in range(n1):
         t = ease(f / n1)
@@ -156,10 +177,13 @@ def main():
         for act in key_actors():
             act.SetPosition(*p)
         pl.write_frame()
-    for f in range(n2 + n_hold):
+    for f in range(n2):
         p = np.array([0, 0, lift * (1 - ease(f / n2))])
         for act in key_actors():
             act.SetPosition(*p)
+        pl.write_frame()
+    drop_in([(actors[("key", n)], sign) for n, sign in JOIN_PARTS], np.zeros(3))
+    for _ in range(n_hold):
         pl.write_frame()
 
     # 완성 대표 이미지 (영상과 같은 시점, 자막 없이)

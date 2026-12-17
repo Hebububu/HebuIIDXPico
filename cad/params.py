@@ -23,27 +23,39 @@ WALL = 3.0                    # 측벽 두께
 CORNER_R = 8.0                # 유닛 외곽 평면 모서리 R (사진 추정 R7~8). 두 유닛 모두 네 모서리 R. 단, 턴테이블 밑판(턱 포함)의 연결 쪽 두 모서리만 직각
 
 # ---------------------------------------------------------------- 수직 구조 (§3.3, §3.6)
-Z_BASE = 3.0                  # (a) 밑판 윗면
-Z_PCB0 = Z_BASE + 3.0         # 소켓 간격 3 → PCB 밑면 6.0
+BASE_T = 15.0                 # (a) 통짜 밑판 두께 (무게로 진동·소음 억제, 턱 강성. 판 전체 허용 두께 40 이내)
+BOTTOM_CB = BASE_T - 6.0      # 바닥에서 박는 나사의 카운터보어 깊이 (머리가 닿는 면 높이)
+Z_BASE = BASE_T               # (a) 밑판 윗면
+Z_PCB0 = Z_BASE + 3.0         # 소켓 간격 3 → PCB 밑면 18.0
 PCB_T = 1.6
-Z_PCB1 = Z_PCB0 + PCB_T       # PCB 윗면 7.6
-Z_PLATE = Z_PCB1 + 5.0        # 스위치 플레이트 윗면 12.6 (MX 기준)
+Z_PCB1 = Z_PCB0 + PCB_T       # PCB 윗면 19.6
+Z_PLATE = Z_PCB1 + 5.0        # 스위치 플레이트 윗면 24.6 (MX 기준)
 PLATE_T = 1.5                 # 스위치가 걸리는 턱 두께
-Z_LEDGE0 = Z_PLATE - PLATE_T  # 11.1
-Z_RIB0 = Z_PCB1 + 0.5         # 리브 아래 끝 (PCB 위 0.5 간격) 8.1
-Z_CASE = Z_PLATE + 3.2        # (b) 케이스 윗면 15.8
-SKIN_T = 0.3
-Z_SKIN = Z_CASE + SKIN_T      # 16.1
-TOP_T = 3.0
-TOP_EDGE_CH = 2.5             # 아크릴 상판 윗면 바깥 테두리 45° 모따기 (3mm 중 2.5, 수직 0.5 남음. 레이저 컷 후 라우터 가공)
-Z_TOP = Z_SKIN + TOP_T        # (c) 아크릴 상판 윗면 19.1
-BEZEL_H = 3.5
-Z_BEZEL = Z_TOP + BEZEL_H     # 22.6
+Z_LEDGE0 = Z_PLATE - PLATE_T  # 23.1
+Z_RIB0 = Z_PCB1 + 0.5         # 리브 아래 끝 (PCB 위 0.5 간격) 20.1
+# ---- MX 스위치·키캡 (높이는 키캡에서 위 구조가 정해진다)
+# 확인: 전체 높이 18.5, 행정 4 / 프리트래블 2 (Cherry MX2A 데이터시트), 플레이트 윗면 = PCB 위 5.0
+# 추정 (실측 필요, §4.2): 하우징 윗면 = 플레이트 위 6.6, 스템 십자 돌출 3.6 (18.5 − 핀 3.3 − 5.0 = 10.2)
+MX_HOUSING_TOP = 6.6          # 플레이트 윗면 → 스위치 윗하우징 윗면
+MX_STEM_PROTRUDE = 3.6        # 하우징 윗면 → 스템 끝
+MX_CROSS = (4.15, 1.25)       # 키캡 십자 소켓 (Cherry 키캡 규격 4.1+0.05 × 1.17, SLA 여유 +0.08)
+CAP_BOSS_D = 5.6              # 키캡 스템 보스 외경
+CAP_STEM_GAP = 0.8            # 소켓이 스템보다 깊은 양: 4mm 끝까지 눌러도 천장이 하우징 위 0.4에 머묾
+CAP_ROOF = 1.2                # 키캡 천장 두께
+CAP_WALL = 1.2                # 키캡 치마 두께
+Z_CAP = (Z_PLATE + MX_HOUSING_TOP + MX_STEM_PROTRUDE + CAP_STEM_GAP + CAP_ROOF)   # 키캡 윗면 36.8
 CAP_ABOVE_BEZEL = 1.5
-Z_CAP = Z_BEZEL + CAP_ABOVE_BEZEL   # 키캡 윗면 24.1
+BEZEL_H = 3.5
+Z_BEZEL = Z_CAP - CAP_ABOVE_BEZEL   # 35.3
+Z_TOP = Z_BEZEL - BEZEL_H     # (c) 아크릴 상판 윗면 31.8
+TOP_T = 5.0                   # 아크릴 상판 두께 (3 → 5: 윗면 강성·고급감. 키캡 높이는 고정이라 케이스 윗면이 그만큼 내려감)
+TOP_EDGE_CH = 2.5             # 아크릴 상판 윗면 바깥 테두리 45° 모따기 (3mm 중 2.5, 수직 0.5 남음. 레이저 컷 후 라우터 가공)
+SKIN_T = 0.3
+Z_SKIN = Z_TOP - TOP_T        # 28.8
+Z_CASE = Z_SKIN - SKIN_T      # (b) 케이스 윗면 28.5 (플레이트 위 3.9)
 MAX_TRAVEL = 4.0
 TRAVEL_MARGIN = 0.5
-Z_CAP0 = Z_PLATE + TRAVEL_MARGIN + MAX_TRAVEL  # 키캡 치마 끝 (놓은 상태) 17.1
+Z_CAP0 = Z_PLATE + TRAVEL_MARGIN + MAX_TRAVEL  # 키캡 치마 끝 (놓은 상태) 29.1
 
 # ---------------------------------------------------------------- 키 (§4.1, §4.3)
 PANEL_W, PANEL_D = 213.4, 262.2
@@ -94,14 +106,18 @@ AUX_TOP_HOLE = 29.2
 
 SW_HOLE = 14.0                # MX 스위치 구멍
 STAB_DY = 11.938              # 2U 스태빌라이저 (키 세로축, ±)
-STAB_CUT = (15.4, 7.0)        # 스태빌라이저 하우징 클리어런스 (대략값)
+STAB_CUT = (15.4, 7.0)        # 플레이트(턱)의 스태빌라이저 컷아웃 (표준 12.3 × 6.65를 감싸는 여유값)
+# 2U PCB 마운트 스태빌라이저 PCB 구멍 (KiCad SW_Cherry_MX_2.00u_PCB, Cherry 카탈로그): 스태빌 축에 수직 방향 오프셋
+STAB_HOLE_A = (-7.0, 3.05)    # (오프셋, 지름)
+STAB_HOLE_B = (8.24, 4.0)
+FOAM_T = 3.0                  # PCB 밑 흡음 폼 (소켓 간격 3 채움)
 RIB = 4.0                     # 키 우물 둘레 리브 폭 ( (33-25)/2 )
 
 # ---------------------------------------------------------------- 턴테이블 (§4.1, §7.2)
 DISC_D = 220.0
 DISC_T = 3.0
 DISC_EDGE_C = 0.8             # 원반 바깥 모서리 위·아래 45° 모따기 (원작 Turntable Jumbo - Disc.stl 실측: 0.8 × 0.8)
-Z_DISC = Z_TOP + 20.0         # 원반 윗면 = 패널 윗면 + 20 → 39.1
+Z_DISC = Z_TOP + 20.0         # 원반 윗면 = 패널 윗면 + 20 → 51.8
 # 받침(원반 둘레 선반)
 #   바깥: 상판 위 짧은 수직부 → 윗면까지 45° 경사 (아케이드형 컨트롤러 사진: 경사면이 높이 대부분을 차지)
 #   안쪽: 원작 Turntable Jumbo 2B - Base.stl 단면 (원반과 반지름 1mm 틈, 원반 밑 2.4mm 바닥,
@@ -115,7 +131,7 @@ DISC_PROUD = 2.0              # 원반 윗면 − 받침 윗면 (원작: 원반�
 RECESS_FLOOR_GAP = 2.4        # 원반 밑면 − 받침 안 바닥 (원작 10 − 7.6)
 RECESS_FLOOR_W = 4.0          # 안 바닥 폭: 원반 반지름 +1 → −3 (원작 110 → 107)
 RECESS_CHAMFER = 1.0          # 안 바닥 안쪽 모따기 (원작 107/7.6 → 106/6.6)
-Z_RING = Z_DISC - DISC_PROUD  # 받침 윗면 37.1
+Z_RING = Z_DISC - DISC_PROUD  # 받침 윗면 49.8
 TT_TOP_HOLE = RING_OD + 4.0       # 상판·스킨 받침 구멍
 # 회전부: 원작 Turntable 2B - Disc/Bearing/Magnet Seat.stl 실측 (원작 좌표 = 원반 밑면 z10 기준 상대값으로 사용)
 BEARING_OD, BEARING_ID, BEARING_W = 32.0, 25.0, 4.0   # 6705-2RS ×2 (원작 README: 25x32x4)
@@ -136,13 +152,19 @@ MAGNET_DY = 65.0              # 자석 (YC ± 65)
 MAGNET_D, MAGNET_T = 10.0, 2.0
 THUMB_DY = 45.0               # 바닥 손나사 (YC ± 45)
 THUMB_HOLE = 3.4              # M3 관통
-THUMB_CB_D, THUMB_CB_H = 7.0, 2.0   # 카운터보어 (밑판 3 중 2)
+THUMB_CB_D, THUMB_CB_H = 22.0, 3.5  # 손가락 홈: DIN 653 M3 낮은 널링 손나사 머리 Ø12×2.5 + 손가락 여유
+PIN_SEAT = 3.0                # 정렬 핀이 턱에 박히는 깊이
 PAD_BOARD = (8.0, 24.0, 1.6)  # 턱 홈에 묻는 패드 보드
 
 # ---------------------------------------------------------------- 내부 채움 (내구성)
 FILL_INTERIOR = True          # 케이스 안 빈 공간을 부품·배선 자리만 남기고 채움
 CABLE_W = 12.0                # 턴테이블 유닛 배선 통로 폭
 CABLE_H = 5.0                 # 배선 통로 높이 (밑판 위)
+
+# ---------------------------------------------------------------- 밑판 ↔ 상부 케이스 단차 끼움
+STEP_W = 2.0                  # 케이스 측벽 아래 치마 폭 (밑판 둘레 단차에 끼움)
+STEP_H = 3.0                  # 단차 깊이
+STEP_CLR = 0.15               # 끼움 틈 (옆), 바닥은 0.2 띄움
 
 # ---------------------------------------------------------------- 나사·보스 (§3.6)
 TOP_SCREW_INSET = 8.0         # ① 상판 나사: 모서리에서 8mm 안쪽
