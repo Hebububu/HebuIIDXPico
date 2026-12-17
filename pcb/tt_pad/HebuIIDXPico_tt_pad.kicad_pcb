@@ -822,29 +822,6 @@
 		(layer "Edge.Cuts")
 		(uuid "1f6dac50-f73e-42a0-94a5-91c51646ff7c")
 	)
-	(gr_text "TT PAD"
-		(at 166.4 145.5 0)
-		(layer "F.SilkS")
-		(uuid "bbd991c1-985a-42a1-893d-b5b5631b48a9")
-		(effects
-			(font
-				(size 0.8 0.8)
-				(thickness 0.12)
-			)
-		)
-	)
-	(gr_text "HebuIIDXPico TT pad (hard gold)"
-		(at 162.5 163.5 0)
-		(layer "B.SilkS")
-		(uuid "6e69fe32-036f-4a67-a4d3-f05dd8f559db")
-		(effects
-			(font
-				(size 0.8 0.8)
-				(thickness 0.12)
-			)
-			(justify mirror)
-		)
-	)
 	(segment
 		(start 158.05 148.7179)
 		(end 158.05 150.5)

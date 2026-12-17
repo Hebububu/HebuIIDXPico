@@ -2133,29 +2133,6 @@
 		(layer "Edge.Cuts")
 		(uuid "b82c019c-38e2-454b-b878-9d859683ed5b")
 	)
-	(gr_text "TT SENSOR"
-		(at 0 148.5 0)
-		(layer "F.SilkS")
-		(uuid "cfbe35e7-0e28-4ea4-b5ba-b6202f776a52")
-		(effects
-			(font
-				(size 1 1)
-				(thickness 0.15)
-			)
-		)
-	)
-	(gr_text "HebuIIDXPico"
-		(at 0 148.5 0)
-		(layer "B.SilkS")
-		(uuid "42a35692-6b67-48a5-a14d-92822d7db776")
-		(effects
-			(font
-				(size 1 1)
-				(thickness 0.15)
-			)
-			(justify mirror)
-		)
-	)
 	(segment
 		(start 4.6287 156.1159)
 		(end 4.6287 157.3323)

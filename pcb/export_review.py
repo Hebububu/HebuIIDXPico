@@ -76,14 +76,19 @@ def main():
 </section>''')
         pcb = sch.with_suffix(".kicad_pcb")
         if pcb.exists():
-            for side, layers, extra in (("윗면", "F.Cu,F.SilkS,F.Mask,Edge.Cuts", []),
-                                        ("밑면 (아래에서 본 모습)", "B.Cu,B.SilkS,B.Mask,Edge.Cuts", ["--mirror"])):
-                name = f"{pcb.stem}_{'top' if side == '윗면' else 'bottom'}.svg"
+            views = [("top", "윗면", "F.Cu,F.SilkS,F.Mask,Edge.Cuts", [])]
+            if b == "main":
+                views += [("in1", "L2 GND", "In1.Cu,Edge.Cuts", []),
+                          ("in2", "L3 GND", "In2.Cu,Edge.Cuts", [])]
+            views.append(("bottom", "밑면 (아래에서 본 모습)", "B.Cu,B.SilkS,B.Mask,Edge.Cuts", ["--mirror"]))
+            for suffix, side, layers, extra in views:
+                name = f"{pcb.stem}_{suffix}.svg"
                 run("pcb", "export", "svg", "--mode-single", "--layers", layers, "--exclude-drawing-sheet",
                     "--fit-page-to-board", *extra, "-o", str(OUT / name), str(pcb))
                 i = len(tabs)
-                tabs.append(f'<button data-i="{i}">PCB {title.split()[-2] if " " in title else title} {side.split()[0]}</button>')
-                panes.append(f'<section data-i="{i}"><div class="view pcbv"><img src="{name}" draggable="false"></div>'
+                tabs.append(f'<button data-i="{i}">PCB {title.split()[-2]} {side.split(" (")[0]}</button>')
+                version = (OUT / name).stat().st_mtime_ns
+                panes.append(f'<section data-i="{i}"><div class="view pcbv"><img src="{name}?v={version}" draggable="false"></div>'
                              f'<details><summary>{title} PCB {side}</summary></details></section>')
     page = f"""<!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><title>HebuIIDXPico 스키매틱·PCB 검토</title>

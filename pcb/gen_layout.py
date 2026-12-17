@@ -9,6 +9,7 @@
 
 사용: "%LOCALAPPDATA%\\Programs\\KiCad\\10.0\\bin\\python.exe" pcb/gen_layout.py [main|tt_pad|tt_sensor]
       → pcb/<board>/<project>.kicad_pcb (배선 없음, GND 면 포함)
+      main-retrim → 기존 메인 보드의 배선을 유지하며 외곽과 GND 면 갱신
 """
 import json
 import math
@@ -72,9 +73,39 @@ def corner_points(x0, x1, inset=P.TOP_SCREW_INSET):
     return [(x0 + inset, inset), (x1 - inset, inset), (x0 + inset, P.DEPTH - inset), (x1 - inset, P.DEPTH - inset)]
 
 
-# 메인 PCB 외곽 (A안: 앞쪽 Y 45까지 자름)
-MAIN_X0, MAIN_X1 = P.KEY_XA + P.WALL + 0.5, P.KEY_XB - P.WALL - 0.5
-MAIN_Y0, MAIN_Y1 = 45.0, P.DEPTH - P.WALL - 0.5
+# 나사 보스(x=183, 363)와 0.5 mm 간격을 두고 양쪽 측면을 직선으로 유지.
+BODY_X0 = 183.0 + P.BASE_BOSS_D / 2 + 0.5
+MAIN_Y0, MAIN_Y1 = 53.0, P.DEPTH - P.WALL - 0.5
+
+
+def main_outline_points():
+    """왼쪽 반쪽을 키 유닛 중심선에 반사한다. 몸통과 탭의 경사면은 모두 45°."""
+    x, y0, y1 = BODY_X0, MAIN_Y0, MAIN_Y1
+    tip = P.KEY_XA + P.WALL + 0.5
+    # 다웰핀 보스 사이로 들어가는 끝에서 포트 회로까지 두 단계로 넓힌다.
+    wing = [(tip, 12.9), (tip + 3, 15.9), (166.0, 15.9),
+            (175.1, 25), (x - 8, 25), (x, 33)]
+    left = [(x + 8, y0), (x, y0 + 8)]
+    left += [(px, YC - dy) for px, dy in reversed(wing)]
+    left += [(px, YC + dy) for px, dy in wing]
+    left += [(x, y1 - 8), (x + 8, y1)]
+    # 모든 꺾임은 45°. 접점 사이의 R2 원호를 6등분하면 현과 원의 차이는 0.005 mm 미만.
+    radius = 2.0
+    offset = radius * math.tan(math.pi / 8)
+    rounded = []
+    path = [(KEY_XC, y0), *left, (KEY_XC, y1)]
+    for a, b, c in zip(path, path[1:], path[2:]):
+        heading = math.atan2(b[1] - a[1], b[0] - a[0])
+        turn = math.remainder(math.atan2(c[1] - b[1], c[0] - b[0]) - heading, 2 * math.pi)
+        r = math.copysign(radius, turn)
+        cx = b[0] - offset * math.cos(heading) - r * math.sin(heading)
+        cy = b[1] - offset * math.sin(heading) + r * math.cos(heading)
+        for i in range(7):
+            angle = heading + turn * i / 6
+            rounded.append(kxy(cx + r * math.sin(angle), cy - r * math.cos(angle)))
+    # KiCad의 정수 좌표로 변환한 후 반사해 양쪽의 반올림 차이를 없앤다.
+    span = pcbnew.FromMM(2 * KEY_XC)
+    return rounded + [pcbnew.VECTOR2I(span - p.x, p.y) for p in reversed(rounded)]
 
 
 # ------------------------------------------------------------------ 넷리스트
@@ -163,6 +194,49 @@ class Builder:
         return round(mm(v.x), 3), round(KY0 - mm(v.y), 3)
 
     # ---- 외곽·구멍
+    def main_outline(self):
+        poly = pcbnew.SHAPE_POLY_SET()
+        poly.NewOutline()
+        for point in main_outline_points():
+            poly.Append(point)
+        err = pcbnew.FromMM(0.005)
+        rnd = pcbnew.CORNER_STRATEGY_ROUND_ALL_CORNERS
+        inner = []
+        for x, y, d in main_holes():
+            c = kxy(x, y)
+            grown = pcbnew.SHAPE_POLY_SET(poly)
+            grown.Inflate(pcbnew.FromMM(d / 2), rnd, err)
+            if not grown.Contains(c):
+                continue                                  # 판 밖
+            shrunk = pcbnew.SHAPE_POLY_SET(poly)
+            shrunk.Inflate(-pcbnew.FromMM(d / 2), rnd, err)
+            if shrunk.Contains(c):
+                inner.append((x, y, d))
+                continue
+            raise SystemExit(f"메인 PCB 외곽이 하우징과 간섭: ({x}, {y}), Ø{d}")
+        self._draw_outline(poly, inner)
+
+    def _draw_outline(self, poly, inner):
+        if poly.OutlineCount() != 1:
+            raise SystemExit(f"외곽이 {poly.OutlineCount()}조각으로 나뉨")
+        ol = poly.Outline(0)
+        pts = [ol.CPoint(i) for i in range(ol.PointCount())]
+        for a, b in zip(pts, pts[1:] + pts[:1]):
+            seg = pcbnew.PCB_SHAPE(self.board, pcbnew.SHAPE_T_SEGMENT)
+            seg.SetStart(a)
+            seg.SetEnd(b)
+            seg.SetLayer(pcbnew.Edge_Cuts)
+            seg.SetWidth(pcbnew.FromMM(0.1))
+            self.board.Add(seg)
+        for x, y, d in inner:
+            c = pcbnew.PCB_SHAPE(self.board, pcbnew.SHAPE_T_CIRCLE)
+            c.SetCenter(kxy(x, y))
+            c.SetEnd(kxy(x + d / 2, y))
+            c.SetLayer(pcbnew.Edge_Cuts)
+            c.SetWidth(pcbnew.FromMM(0.1))
+            self.board.Add(c)
+        self.outline_poly_set = poly
+
     def outline(self, x0, y0, x1, y1, holes=(), notch_margin=2.5, r=1.0):
         """사각 외곽 − 하우징 보스 자리. 가장자리에 가까운 원은 바깥까지 터서 홈으로."""
         poly = pcbnew.SHAPE_POLY_SET()
@@ -197,23 +271,7 @@ class Builder:
         poly.BooleanSubtract(cut)
         poly.Fracture()
         poly.Unfracture()
-        ol = poly.Outline(0)
-        pts = [ol.CPoint(i) for i in range(ol.PointCount())]
-        for a, b in zip(pts, pts[1:] + pts[:1]):
-            seg = pcbnew.PCB_SHAPE(self.board, pcbnew.SHAPE_T_SEGMENT)
-            seg.SetStart(a)
-            seg.SetEnd(b)
-            seg.SetLayer(pcbnew.Edge_Cuts)
-            seg.SetWidth(pcbnew.FromMM(0.1))
-            self.board.Add(seg)
-        for x, y, d in inner:
-            c = pcbnew.PCB_SHAPE(self.board, pcbnew.SHAPE_T_CIRCLE)
-            c.SetCenter(kxy(x, y))
-            c.SetEnd(kxy(x + d / 2, y))
-            c.SetLayer(pcbnew.Edge_Cuts)
-            c.SetWidth(pcbnew.FromMM(0.1))
-            self.board.Add(c)
-        self.outline_poly = poly
+        self._draw_outline(poly, inner)
 
     def solid_gnd_pads(self):
         """작은 보드: GND 패드를 면에 통째로 연결 (열 스포크가 1개만 남는 곳이 생김)."""
@@ -228,7 +286,7 @@ class Builder:
             z.SetLayer(layer)
             z.SetNet(self.nets["GND"])
             z.SetIsRuleArea(False)
-            ol = self.outline_poly.Outline(0)
+            ol = self.outline_poly_set.Outline(0)
             z.Outline().NewOutline()
             for i in range(ol.PointCount()):
                 z.Outline().Append(ol.CPoint(i))
@@ -277,16 +335,6 @@ class Builder:
         if bad:
             raise SystemExit(f"패드 보드 위에 밑면 부품: {bad}")
 
-    def text(self, s, x, y, layer=pcbnew.F_SilkS, size=1.5, mirror=False):
-        t = pcbnew.PCB_TEXT(self.board)
-        t.SetText(s)
-        t.SetPosition(kxy(x, y))
-        t.SetLayer(layer)
-        t.SetTextSize(pcbnew.VECTOR2I(pcbnew.FromMM(size), pcbnew.FromMM(size)))
-        t.SetTextThickness(pcbnew.FromMM(size * 0.15))
-        t.SetMirrored(mirror)
-        self.board.Add(t)
-
     def finish(self, path, title):
         missing = set(self.comps) - self.placed
         if missing:
@@ -302,6 +350,40 @@ class Builder:
 
 
 # ------------------------------------------------------------------ 메인 PCB
+GROUND_PLANES = (pcbnew.In1_Cu, pcbnew.In2_Cu)
+
+
+def inner_outline(outer):
+    """내층은 외곽에서 0.55 mm 물린다. 보스·스위치 구멍은 면 채우기에서 제외된다."""
+    inner = pcbnew.SHAPE_POLY_SET(outer)
+    inner.Inflate(-pcbnew.FromMM(0.55), pcbnew.CORNER_STRATEGY_ROUND_ALL_CORNERS,
+                  pcbnew.FromMM(0.005))
+    if inner.OutlineCount() != 1:
+        raise ValueError("내층 GND 외곽 분리")
+    return inner
+
+
+def add_ground_planes(board):
+    """2층 메인 보드의 외층과 관통 비아를 유지하고 내층 두 장을 GND로 추가한다."""
+    if board.GetCopperLayerCount() != 2:
+        raise ValueError("2층 보드에서만 내층 추가 가능")
+    front = next(z for z in board.Zones() if z.GetLayer() == pcbnew.F_Cu
+                 and not z.GetIsRuleArea() and z.GetNetname() == "GND")
+    board.SetCopperLayerCount(4)
+    inner = inner_outline(front.Outline())
+    for layer in GROUND_PLANES:
+        board.SetLayerType(layer, pcbnew.LT_POWER)
+        zone = pcbnew.ZONE(board)
+        zone.SetLayer(layer)
+        zone.SetNet(front.GetNet())
+        zone.Outline().AddOutline(inner.Outline(0))
+        zone.SetLocalClearance(pcbnew.FromMM(0.3))
+        zone.SetMinThickness(pcbnew.FromMM(0.25))
+        zone.SetPadConnection(pcbnew.ZONE_CONNECTION_FULL)
+        zone.SetIslandRemovalMode(pcbnew.ISLAND_REMOVAL_MODE_ALWAYS)
+        board.Add(zone)
+
+
 # 포트 A 회로 배치 (전역 좌표, 밑면). 포트 B는 이것을 키 유닛 중심 기준 180° 돌린 자리.
 # 패드 보드(12×32, 턱 홈) 위는 포고 외 부품 금지 → x 155.5~169.5, y 125.5~159.5
 PORT_A = {   # ref: (x, y, rot)
@@ -325,17 +407,7 @@ def main_board():
     b = Builder(sch)
 
     # ---- 외곽·하우징 구멍
-    holes = []
-    for x, y in KEY_BASE_SCREWS:
-        holes.append((x, y, P.BASE_BOSS_D + 0.6))
-    for x, y in corner_points(P.KEY_XA, P.KEY_XB):
-        holes.append((x, y, P.CORNER_BOSS_D + 0.6))
-    for jx in (P.JOINT_X, 2 * KEY_XC - P.JOINT_X):
-        j = joint(jx)
-        holes += [(x, y, 10.6) for x, y in j["thumbs"]]
-        holes += [(x, y, P.PIN_BOSS_D + 0.6) for x, y in j["pins"]]
-        holes += [(x, y, P.MAGNET_D + 3.6) for x, y in j["magnets"]]
-    b.outline(MAIN_X0, MAIN_Y0, MAIN_X1, MAIN_Y1, holes)
+    b.main_outline()
 
     # ---- 키: 소켓(밑면) + LED(밑면) + LED 커패시터
     keys = P.MAIN_KEYS + P.AUX_KEYS
@@ -350,18 +422,18 @@ def main_board():
     px, py = P.PICO_XY
     b.place("U1", px, py, rot=90)                         # Pico: USB 끝(TP2/TP3)이 왼쪽(USB-C 쪽)
     b.place("J1", P.USB_X, P.DEPTH - P.WALL, rot=180)     # USB-C 입이 뒤쪽 벽으로
-    b.place("R1", P.USB_X - 5.0, 271.0, rot=90, back=True)
-    b.place("R2", P.USB_X + 5.0, 271.0, rot=90, back=True)
+    b.place("R1", P.USB_X + 5.0, 271.0, rot=90, back=True)  # CC1
+    b.place("R2", P.USB_X - 5.0, 271.0, rot=90, back=True)  # CC2
     b.place("C1", P.USB_X + 10.0, 273.0, rot=90, back=True)
     b.place("C2", P.USB_X + 13.5, 273.0, rot=90, back=True)
-    b.place("C3", 300.0, 258.0, rot=0, back=True)
+    b.place("C3", 300.0, py - 10.5, rot=0, back=True)
     tact_ref = {"BOOTSEL": "SW14", "GPIO1": "SW12", "GPIO0": "SW13"}
     for name, x, y in P.TACTS:
         b.place(tact_ref[name], x, y, rot=0, back=True)
     # 키 LED 버퍼: Pico GPIO13 근처
-    b.place("U2", 309.0, 252.0, rot=0, back=True)
-    b.place("C4", 309.0, 248.0, rot=0, back=True)
-    b.place("R3", 304.0, 252.0, rot=90, back=True)
+    b.place("U2", 309.0, py - 16.5, rot=0, back=True)
+    b.place("C4", 309.0, py - 19.7, rot=0, back=True)
+    b.place("R3", 304.0, py - 16.5, rot=90, back=True)
 
     # ---- 포트 A / B
     for ref, (x, y, r) in PORT_A.items():
@@ -394,13 +466,11 @@ def main_board():
         if pad.GetNumber() == "13":
             pad.SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_FULL)
 
-    b.text("HebuIIDXPico", 340.0, 225.0, pcbnew.F_SilkS, 3.0)
-    b.text("based on iidx_pico by whowechina  CC BY-NC", 340.0, 219.0, pcbnew.F_SilkS, 1.2)
-    b.text("HebuIIDXPico key unit", 290.0, 100.0, pcbnew.B_SilkS, 2.5, mirror=True)
     import copper
     done, fail = copper.gnd_fanout(b.board, avoid_fps=("U1", "J1"))
     print(f"GND 팬아웃 비아: {done} (실패 {fail})")
     b.gnd_zones()
+    add_ground_planes(b.board)
     verify_main(b)
     b.check_pad_board_zones()
     out = HERE / "main" / "HebuIIDXPico_main.kicad_pcb"
@@ -421,8 +491,6 @@ def tt_pad_board():
     b.place("J3", x - 4.45, y - 4.0)              # LED 3선
     b.place("H1", x, y - P.PAD_SCREW_DY)
     b.place("H2", x, y + P.PAD_SCREW_DY)
-    b.text("TT PAD", x + 3.9, y + 12.0, pcbnew.F_SilkS, 0.8)
-    b.text("HebuIIDXPico TT pad (hard gold)", x, y - 6.0, pcbnew.B_SilkS, 0.8, mirror=True)
     b.solid_gnd_pads()
     b.gnd_zones()
     out = HERE / "tt_pad" / "HebuIIDXPico_tt_pad.kicad_pcb"
@@ -445,13 +513,62 @@ def tt_sensor_board():
     b.place("C5", x - 6.0, y + 7.0, back=True)     # LDO 출력 1µF
     b.place("C2", x + 5.0, y + 2.5, back=True)     # 47µF
     b.place("C3", x + 5.0, y + 6.5, back=True)
-    b.text("TT SENSOR", x, y + h - 2.5, pcbnew.F_SilkS, 1.0)
-    b.text("HebuIIDXPico", x, y + h - 2.5, pcbnew.B_SilkS, 1.0, mirror=True)
     b.solid_gnd_pads()
     b.gnd_zones()
     out = HERE / "tt_sensor" / "HebuIIDXPico_tt_sensor.kicad_pcb"
     b.finish(out, "HebuIIDXPico 턴테이블 센서 보드")
     return out
+
+
+def retrim_main():
+    """배선은 그대로 두고 외곽만 main_outline_points()로 바꾼다: 판 외곽선, GND 면 외곽, 판 밖 GND 비아."""
+    pcb = HERE / "main" / "HebuIIDXPico_main.kicad_pcb"
+    b = Builder.__new__(Builder)
+    b.board = pcbnew.LoadBoard(str(pcb))
+    drawings = list(b.board.GetDrawings())
+    for d in drawings:
+        if d.GetLayer() == pcbnew.Edge_Cuts:
+            b.board.Delete(d)
+    b.main_outline()
+    poly = b.outline_poly_set
+    inside = pcbnew.SHAPE_POLY_SET(poly)
+    inside.Inflate(-pcbnew.FromMM(0.6), pcbnew.CORNER_STRATEGY_ROUND_ALL_CORNERS, pcbnew.FromMM(0.005))
+    removed, bad = 0, []
+    for t in list(b.board.GetTracks()):
+        pts = [t.GetPosition()] if t.GetClass() == "PCB_VIA" else [t.GetStart(), t.GetEnd()]
+        if all(inside.Contains(q) for q in pts):
+            continue
+        if t.GetNetname() == "GND" and t.GetClass() == "PCB_VIA":
+            b.board.Delete(t)
+            removed += 1
+        else:
+            bad.append((t.GetNetname(), [(round(mm(q.x), 2), round(KY0 - mm(q.y), 2)) for q in pts]))
+    if bad:
+        raise SystemExit(f"새 외곽 밖 배선: {bad[:10]}")
+    inner = inner_outline(poly)
+    for z in b.board.Zones():
+        if z.GetIsRuleArea() or z.GetNetname() != "GND":
+            continue
+        z.Outline().RemoveAllContours()
+        z.Outline().AddOutline((inner if z.GetLayer() in GROUND_PLANES else poly).Outline(0))
+    pcbnew.ZONE_FILLER(b.board).Fill(b.board.Zones())
+    pcbnew.SaveBoard(str(pcb), b.board)
+    print(f"외곽 교체, 판 밖 GND 비아 {removed}개 삭제")
+    return pcb
+
+
+def main_holes():
+    holes = []
+    for x, y in KEY_BASE_SCREWS:
+        holes.append((x, y, P.BASE_BOSS_D + 0.6))
+    for x, y in corner_points(P.KEY_XA, P.KEY_XB):
+        holes.append((x, y, P.CORNER_BOSS_D + 0.6))
+    for jx in (P.JOINT_X, 2 * KEY_XC - P.JOINT_X):
+        j = joint(jx)
+        holes += [(x, y, 10.6) for x, y in j["thumbs"]]
+        holes += [(x, y, P.PIN_BOSS_D + 0.6) for x, y in j["pins"]]
+        holes += [(x, y, P.MAGNET_D + 3.6) for x, y in j["magnets"]]
+    return holes
 
 
 def verify_main(b):
@@ -525,6 +642,8 @@ if __name__ == "__main__":
     if which == "main":
         out = main_board()
         write_project_rules(out.with_suffix(".kicad_pro"), ["+5V", "+5V_TT_A", "+5V_TT_B", "/+5V_TT_A", "/+5V_TT_B"])
+    elif which == "main-retrim":
+        out = retrim_main()
     elif which == "tt_pad":
         out = tt_pad_board()
         write_project_rules(out.with_suffix(".kicad_pro"), ["/+5V_TT"])

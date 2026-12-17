@@ -5,6 +5,7 @@
 
 사용: python pcb/build_lib.py <원작 iidx_pico.kicad_sch>
 """
+import re
 import sys
 from pathlib import Path
 
@@ -113,6 +114,18 @@ TP6_PAD = """	(pad "TP6" thru_hole circle
 """
 
 
+def pico_labels(text):
+    """피코 양쪽 핀 이름을 패드와 기판 외곽 사이의 폭에 맞춘다."""
+    def resize(match):
+        label = match.group()
+        if '(layer "F.SilkS")' not in label:
+            return label
+        label = re.sub(r'\(at (-?)[\d.]+ ', r'(at \g<1>13.25 ', label)
+        return label.replace('(size 0.8 0.8)', '(size 0.6 0.6)').replace(
+            '(thickness 0.15)', '(thickness 0.11)')
+    return re.sub(r'\(fp_text user .*?\n\t\)', resize, text, flags=re.S)
+
+
 def copy_footprints(orig_pcb_dir):
     out = OUT.parent / "HebuIIDXPico.pretty"
     out.mkdir(exist_ok=True)
@@ -121,6 +134,7 @@ def copy_footprints(orig_pcb_dir):
         old = rel.split("/")[-1][:-len(".kicad_mod")]
         text = text.replace(f'(footprint "{old}"', f'(footprint "{name}"', 1)
         if name.endswith("_TP6"):
+            text = pico_labels(text)
             i = text.index("\t(model ")
             text = text[:i] + TP6_PAD + text[i:]
         (out / f"{name}.kicad_mod").write_text(text, encoding="utf-8")

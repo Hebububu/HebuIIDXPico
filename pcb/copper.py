@@ -137,6 +137,41 @@ def gnd_fanout(board, net_name="GND", avoid_fps=()):
     return done, fail
 
 
+def stitch_returns(board):
+    """층을 바꾸는 I2C·LED 신호 가까이에 두 GND 내층을 잇는 관통 비아를 둔다."""
+    sp = Space(board, ("U1", "J1"))
+    ground = board.FindNet("GND")
+    vias = [t for t in board.GetTracks() if t.GetClass() == "PCB_VIA"]
+    points = [t.GetPosition() for t in vias if t.GetNetname() == "GND"]
+    pads = [p.GetBoundingBox() for p in sp.pads]
+    for rect in pads:
+        rect.Inflate(MM(0.5))
+    added = 0
+    for v in vias:
+        if not v.GetNetname().startswith(("/SDA_", "/SCL_", "/TT_LED_", "/KEY_LED_", "/P_")):
+            continue
+        q = v.GetPosition()
+        if any(math.hypot(q.x - a.x, q.y - a.y) <= MM(2.5) for a in points):
+            continue
+        for radius in (1.2, 1.6, 2.0, 2.4):
+            for i in range(16):
+                angle = math.pi * i / 8
+                pos = _v(q.x + MM(radius) * math.cos(angle), q.y + MM(radius) * math.sin(angle))
+                if not sp.via_ok(pos, MM(0.3), ground, MM(0.4), edge_clr=MM(0.9)):
+                    continue
+                # 같은 넷의 노출 패드에도 드릴이 걸리지 않게 한다.
+                if any(rect.Contains(pos) for rect in pads):
+                    continue
+                add_via(board, pos, ground)
+                points.append(pos)
+                added += 1
+                break
+            else:
+                continue
+            break
+    return added
+
+
 def stitch(board, pitch=6.0, net_name="GND", avoid_fps=()):
     """빈 자리에 격자로 GND 비아."""
     net = board.FindNet(net_name)

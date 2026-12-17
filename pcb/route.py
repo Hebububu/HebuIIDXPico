@@ -20,6 +20,18 @@ def main():
     dsn, ses = pcb.with_suffix(".dsn"), pcb.with_suffix(".ses")
 
     board = pcbnew.LoadBoard(str(pcb))
+    # Freerouting에는 외층만 넘겨 내부 GND 면에 신호선이 생기지 않게 한다.
+    main_board = pcb.stem == "HebuIIDXPico_main"
+    if main_board:
+        from gen_layout import GROUND_PLANES, add_ground_planes
+        if board.GetCopperLayerCount() != 4:
+            raise SystemExit("메인 보드는 4층으로 생성한 뒤 배선하세요.")
+        for z in list(board.Zones()):
+            if z.GetLayer() in GROUND_PLANES:
+                if z.GetNetname() != "GND" or z.GetIsRuleArea():
+                    raise SystemExit("내층에 GND 외 구역이 있습니다.")
+                board.Delete(z)
+        board.SetCopperLayerCount(2)
     if not pcbnew.ExportSpecctraDSN(board, str(dsn)):
         raise SystemExit("DSN 내보내기 실패")
     r = subprocess.run([fr, "-de", str(dsn), "-do", str(ses), "-mp", passes, "-l", "en"],
@@ -28,12 +40,14 @@ def main():
     print(tail)
     if not ses.exists():
         raise SystemExit("Freerouting 결과(SES) 없음")
-    board = pcbnew.LoadBoard(str(pcb))
     if not pcbnew.ImportSpecctraSES(board, str(ses)):     # SES는 팬아웃 비아까지 포함해 배선 전체를 바꾼다
         raise SystemExit("SES 가져오기 실패")
     sys.path.insert(0, str(Path(__file__).parent))
     import copper
     print("GND 스티칭 비아:", copper.stitch(board, pitch=10.0, avoid_fps=("U1", "J1")))
+    if main_board:
+        add_ground_planes(board)
+        print("신호 귀환용 GND 비아:", copper.stitch_returns(board))
     pcbnew.ZONE_FILLER(board).Fill(board.Zones())
     pcbnew.SaveBoard(str(pcb), board)
     dsn.unlink(missing_ok=True)
