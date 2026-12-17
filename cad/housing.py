@@ -20,7 +20,8 @@ from pathlib import Path
 
 from build123d import (
     Box, Cylinder, Compound, Color, Location, Plane, Pos, Rot, RectangleRounded,
-    Circle, Rectangle, Align, Axis, GeomType, Polygon, revolve, loft, SlotOverall, fillet, RegularPolygon, extrude, export_step, export_stl, ExportDXF, Unit, section,
+    Circle, Rectangle, Align, Axis, GeomType, Polygon, revolve, loft, SlotOverall, fillet, RegularPolygon,
+    Cone, Text, Plane as _Plane, mirror, extrude, export_step, export_stl, ExportDXF, Unit, section,
 )
 
 import params as P
@@ -103,7 +104,73 @@ def step_ring(x0, x1, cut=False):
             - footprint(x0, x1, P.Z_BASE - P.STEP_H - 1, P.Z_BASE + 1, inset=P.STEP_W))
 
 
-TOP_SCREW_L = HW.pick_length(P.Z_TOP - (P.Z_CASE - 6.4 - 2.4))   # ① 상판 나사: 상판 윗면 → 너트 밑
+def step_lead_in(x0, x1, c=P.LEAD_IN):
+    """밑판 단차의 솟은 가장자리 윗모서리를 c × c로 따내 케이스 치마가 미끄러져 들어가게 한다."""
+    inset = P.STEP_W + P.STEP_CLR
+    return (footprint(x0, x1, P.Z_BASE - c, P.Z_BASE + 1, inset=inset - 0.01)
+            - footprint(x0, x1, P.Z_BASE - c - 1, P.Z_BASE + 2, inset=inset + c))
+
+
+def pin_lead_in(x, y, z_face, dirn, free=False, c=P.LEAD_IN):
+    """스타디움 핀 구멍 입구 모따기."""
+    l, w = P.PIN_L + 0.02, P.PIN_W + 0.02 + (P.PIN_SLOT if free else 0)
+    def sl(z, grow):
+        return Pos(x, y, z) * (RectangleRounded(l + 2 * grow, w + 2 * grow, w / 2 + grow - 0.01) if free
+                               else SlotOverall(l + 2 * grow, w + 2 * grow))
+    if dirn > 0:
+        return loft([sl(z_face - 0.01, c + 0.01), sl(z_face + c, 0)])
+    return loft([sl(z_face - c, 0), sl(z_face + 0.01, c + 0.01)])
+
+
+def usb_entry_chamfer():
+    """USB-C 구멍 바깥 입구 모따기 (뒤쪽 벽 바깥면에서 USB_CH만큼)."""
+    uw, _, uh = P.USB_C
+    zc = P.Z_PCB1 - 0.4 + (uh + 1.0) / 2
+    def rr(y, grow):
+        pl = _Plane(origin=(P.USB_X, y, zc), x_dir=(1, 0, 0), z_dir=(0, 1, 0))
+        return pl * RectangleRounded(uw + 0.8 + 2 * grow, uh + 1.0 + 2 * grow, 1.2 + grow)
+    return loft([rr(P.DEPTH - P.USB_CH, 0), rr(P.DEPTH + 0.01, P.USB_CH + 0.01)])
+
+
+def engraving(text, cx, cy, size):
+    """바닥 각인: 아래에서 읽히도록 좌우를 뒤집어 바닥면에서 ENGRAVE_DEPTH만큼 판다."""
+    t = extrude(Text(text, font_size=size), P.ENGRAVE_DEPTH + 1)
+    t = mirror(t, about=_Plane.YZ)
+    return Pos(cx, cy, -1) * t
+
+
+
+
+def lead_in(x, y, d, z_face, dirn, c=P.LEAD_IN):
+    """원형 구멍 입구 45° 모따기. dirn=+1: 아래 면에서 위로 열린 구멍, -1: 위 면에서 아래로."""
+    if dirn > 0:
+        return Pos(x, y, z_face - 0.01) * Cone(d / 2 + c + 0.01, d / 2, c + 0.01, align=MIN)
+    return Pos(x, y, z_face - c) * Cone(d / 2, d / 2 + c + 0.01, c + 0.01, align=MIN)
+
+
+def hex_lead_in(x, y, z_face, c=P.LEAD_IN):
+    """위에서 넣는 너트 포켓 입구 모따기."""
+    r = 5.7 / 1.7320508
+    return loft([Pos(x, y, z_face - c) * RegularPolygon(r, 6), Pos(x, y, z_face + 0.01) * RegularPolygon(r + c * 1.155, 6)])
+
+
+def reveal_ring(x0, x1):
+    """밑판·케이스 분할선 바로 아래, 밑판 바깥면에 두르는 의도된 홈 (출력 오차로 면이 어긋나도 선처럼 보임)."""
+    z1 = P.Z_BASE - P.STEP_H - 0.2 + 0.01
+    z0 = z1 - P.REVEAL[1]
+    return footprint(x0, x1, z0, z1) - footprint(x0, x1, z0 - 1, z1 + 1, inset=P.REVEAL[0])
+
+
+TOP_BOLT_L = HW.pick_length(P.Z_TOP - (TOP_NUT_Z1 - HW.NUT[P.TOP_BOLT_D][1]), (6, 8, 10, 12, 16, 20, 25))
+
+
+def top_bolt_tools_case(x0, x1):
+    """① 상판 볼트: 케이스 관통 + 밑에서 넣는 M4 너트 포켓 (볼트가 너트를 포켓 천장으로 당긴다)."""
+    out = []
+    for x, y in corner_points(x0, x1):
+        out += [cyl(x, y, P.TOP_BOLT_HOLE, P.Z_BASE - 1, P.Z_CASE + 1),
+                Pos(x, y, P.Z_BASE - 1) * extrude(RegularPolygon(P.TOP_NUT_HEX / 1.7320508, 6), TOP_NUT_Z1 - P.Z_BASE + 1)]
+    return out
 
 
 def shelf_screws():
@@ -185,15 +252,20 @@ def tt_base():
     """(a) 밑판 + 턱(ledge) 25mm. 손나사 카운터보어, 핀·자석 자리, 패드 보드 홈."""
     # 밑판 + 턱 한 장: 바깥쪽 두 모서리만 R, 연결 쪽(턱 끝)은 직각
     b = footprint(P.TT_X0, P.SEAM_X + P.LEDGE, 0, P.Z_BASE, square_right=True)
+    b = b.fillet(P.BOTTOM_EDGE_R, b.faces().sort_by(Axis.Z)[0].edges())   # 바닥 바깥 모서리 R
     b = b - step_ring(P.TT_X0, P.SEAM_X, cut=True)               # 상부 케이스 치마가 끼는 단차
+    b = b - step_lead_in(P.TT_X0, P.SEAM_X) - reveal_ring(P.TT_X0, P.SEAM_X)
+    b = b - engraving("HebuIIDXPico  TT", -50.0, 195.0, 8.0)
     j = joint_features(P.JOINT_X)
     tools = []
     for x, y in j["thumbs"]:
         tools += [cyl(x, y, P.THUMB_HOLE, -1, P.Z_BASE + 1), cyl(x, y, P.THUMB_CB_D, -1, P.THUMB_CB_H)]
     for x, y in j["pins"]:
         tools.append(pin_hole(x, y, P.Z_BASE - P.PIN_SEAT - 0.2, P.Z_BASE + 1))
+        tools.append(pin_lead_in(x, y, P.Z_BASE, -1))
     for x, y in j["magnets"]:
         tools.append(cyl(x, y, P.MAGNET_D + 0.2, P.Z_BASE - P.MAGNET_T, P.Z_BASE + 1))
+        tools.append(lead_in(x, y, P.MAGNET_D + 0.2, P.Z_BASE, -1))
     pw, pd, pt = P.PAD_BOARD
     tools.append(box(P.SEAM_X - 12, P.JOINT_X, P.YC - 4, P.YC + 4, P.Z_BASE - pt, P.Z_BASE + 1))   # 패드 보드 케이블 홈
     tools.append(box(P.JOINT_X - pw / 2 - 0.2, P.JOINT_X + pw / 2 + 0.2,
@@ -201,13 +273,16 @@ def tt_base():
     # ② 밑판 나사
     for x, y in TT_BASE_SCREWS:
         tools += csk_hole_from_bottom(x, y, P.Z_BASE)
-    for x, y in shelf_screws() + hub_screws():             # 받침 선반·받침 기둥 고정 나사
+    for x, y in hub_screws():                              # 받침 기둥 고정 볼트
         tools += csk_hole_from_bottom(x, y, P.Z_BASE)
+    for x, y in shelf_screws():                            # 받침 선반 볼트: 카운터보어를 깊게 (M3×16 통일)
+        tools += [cyl(x, y, P.M3_HOLE, -1, P.Z_BASE + 1), cyl(x, y, P.M3_CSK_D, -1, P.SHELF_CB)]
+    tools += [cyl(x, y, P.FOOT_D + 0.4, -1, P.FOOT_POCKET) for x, y in TT_FEET]   # 발 홈
     return cut(b, tools)
 
 
 TT_BASE_SCREWS = [(-125, 18), (-125, P.DEPTH - 18), (135, 18), (135, P.DEPTH - 18),     # ② 11개: 둘레 + 가운데
-                  (-125, P.YC), (-60, 14), (-60, P.DEPTH - 14), (60, 14), (60, P.DEPTH - 14),
+                  (-120, P.YC + 25), (-60, 14), (-60, P.DEPTH - 14), (60, 14), (60, P.DEPTH - 14),
                   (135, P.YC - 30), (135, P.YC + 30)]
 
 
@@ -215,7 +290,9 @@ def tt_case():
     """(b) 턴테이블 유닛 상부 케이스: 측벽 + 윗판(3.2) + 보스. 이음선(x=150)까지."""
     x0, x1 = P.TT_X0, P.SEAM_X
     w = x1 - x0
-    outer = tt_footprint(P.Z_BASE, P.Z_CASE) + step_ring(P.TT_X0, P.SEAM_X)   # + 밑판 단차에 끼는 치마
+    outer = tt_footprint(P.Z_BASE, P.Z_CASE)
+    outer = outer.chamfer(P.CASE_TOP_CH, None, outer.faces().sort_by(Axis.Z)[-1].edges())   # 상판 밑 그림자 선
+    outer = outer + step_ring(P.TT_X0, P.SEAM_X)                  # + 밑판 단차에 끼는 치마
     inner = box(x0 + P.WALL, x1 - P.WALL, P.WALL, P.DEPTH - P.WALL, P.Z_BASE - 1, P.Z_PLATE)
     c = outer - inner
     adds = [cyl(x, y, P.CORNER_BOSS_D, P.Z_BASE, P.Z_CASE) for x, y in corner_points(x0, x1)]
@@ -236,14 +313,15 @@ def tt_case():
         tools.append(box(hub_r - 4, x1 + 1, P.YC - P.CABLE_W / 2, P.YC + P.CABLE_W / 2,
                          P.Z_BASE - P.STEP_H - 1, P.Z_BASE + P.CABLE_H))      # 치마 밑까지 열어 턱으로 내려감
         tools.append(cyl(119.0, P.YC, 6.0, P.Z_BASE - 1, P.Z_CASE + 1))           # 받침 LED 홈으로 가는 선
-    for x, y in corner_points(x0, x1):                                  # ① 상판 나사 + 너트 포켓
-        tools.append(cyl(x, y, P.M3_HOLE, P.Z_BASE, P.Z_CASE + 1))
-        tools.append(nut_pocket_from_below(x, y, P.Z_CASE - 6.4))
+    tools += top_bolt_tools_case(x0, x1)                                # ① 상판 볼트 + M4 너트
     for x, y in TT_BASE_SCREWS:                                         # ② 나사 + 위에서 넣는 너트
         tools.append(cyl(x, y, P.M3_HOLE, P.Z_BASE - 1, TT_BASE_NUT_Z + 0.01))
         tools.append(nut_pocket_from_top(x, y, TT_BASE_NUT_Z))
+        tools.append(hex_lead_in(x, y, P.Z_CASE))
     for x, y in shelf_screws():                                         # 받침 선반 나사 관통
         tools.append(cyl(x, y, P.M3_HOLE, P.Z_BASE - 1, P.Z_CASE + 1))
+    for x, y in hub_screws():                                           # 받침 기둥 볼트 끝 여유 (M3×16)
+        tools.append(cyl(x, y, P.M3_HOLE, P.Z_BASE, P.BOTTOM_CB + P.BOLT_M3_SOCKET + 1))
     return cut(c, tools)
 
 
@@ -320,8 +398,7 @@ def tt_disc_seat():
     d = revolve_profile([
         (0, zr(6.0)), (12.4, zr(6.0)), (12.4, zr(8.0)), (13.4, zr(8.0)), (15.0, zr(9.6)),
         (15.0, zr(10.0)), (0, zr(10.0))])
-    tools = [cyl(0, P.YC, 2.7, zr(6.0) - 1, zr(10.0) + 1),                      # M2.5 (시트·베어링 조임)
-             Pos(0, P.YC, zr(8.0)) * extrude(RegularPolygon(5.0 / 1.732 + 0.1, 6), 3.0)]   # M2.5 너트
+    tools = []      # 가운데 M2.5는 쓰지 않음: 원반 M3 ×4가 원반·원반 시트·자석 시트를 함께 조인다
     tools += [cyl(x, y, 3.2, zr(6.0) - 1, zr(10.0) + 1) for x, y in at45(P.DISC_SCREW_R)]   # 원반 M3
     return cut(d, tools)
 
@@ -355,6 +432,7 @@ def tt_hub():
              cyl(0, P.YC, 28.0, P.Z_BASE - 1, z_board + 0.01),   # 보드 모서리가 걸리는 선반 아래 배선 공간
              box(0, P.HUB_OD, P.YC - P.CABLE_W / 2, P.YC + P.CABLE_W / 2, P.Z_BASE - 1, P.Z_BASE + P.CABLE_H)]
     tools += [cyl(x, y, 4.0, z_top - 6, z_top + 1) for x, y in at45(P.SEAT_SCREW_R)]   # M3 압입 인서트
+    tools += [cyl(x, y, P.M3_HOLE, zr(7.2) - 12 - 1, z_top) for x, y in at45(P.SEAT_SCREW_R)]   # M3×12 볼트 끝
     for x, y in at45((P.HUB_OD + 12) / 2):                                              # 밑판 고정 M3
         tools.append(cyl(x, y, 3.4, P.Z_BASE - 1, P.Z_BASE + 4))
     return cut(h, tools)
@@ -399,12 +477,21 @@ def key_base():
     """(a) 키 유닛 밑판: 양 끝 립 아래 25mm는 비운다 (턱이 들어올 자리)."""
     x0, x1 = P.KEY_X0 + P.LEDGE, P.KEY_X1 - P.LEDGE
     b = box(x0, x1, 0, P.DEPTH, 0, P.Z_BASE)
-    b = b - (step_ring(P.KEY_X0, P.KEY_X1, cut=True) & box(x0 - 1, x1 + 1, -1, P.DEPTH + 1, -50, 50))
+    b = b.fillet(P.BOTTOM_EDGE_R, b.edges().filter_by(Axis.X).filter_by(lambda e: e.center().Z < 0.1))   # 앞·뒤 바닥 모서리 R
+    only = box(x0 - 1, x1 + 1, -1, P.DEPTH + 1, -50, 50)
+    b = b - ((step_ring(P.KEY_X0, P.KEY_X1, cut=True) + step_lead_in(P.KEY_X0, P.KEY_X1)
+              + reveal_ring(P.KEY_X0, P.KEY_X1)) & only)
+    posts = [cyl(*sw_xy(x, y, dx, dy), P.SOCKET_POST_D, P.Z_BASE - 0.01, P.Z_PCB0 - 0.1)   # 소켓 받침 기둥
+             for x, y in P.MAIN_KEYS + P.AUX_KEYS for dx, dy in P.SOCKET_POSTS]
+    b = b.fuse(*posts)
+    b = b - engraving("HebuIIDXPico", 276.0, 112.0, 10.0)
+    b = b - engraving("based on iidx_pico by whowechina  CC BY-NC", 276.0, 92.0, 4.0)
     tools = []
     for x, y in KEY_BASE_SCREWS:
         tools += csk_hole_from_bottom(x, y, P.Z_BASE)
     for x in (236.0, 246.0):                       # 탭트 스위치(GPIO 0/1) 누름 구멍
         tools.append(cyl(x, 268.0, 4.0, -1, P.Z_BASE + 1))
+    tools += [cyl(x, y, P.FOOT_D + 0.4, -1, P.FOOT_POCKET) for x, y in KEY_FEET]   # 발 홈
     return cut(b, tools)
 
 
@@ -413,6 +500,9 @@ def key_end_filler(at_right=True):
     j = JOINT_B if at_right else JOINT_A
     x0 = P.KEY_X1 - P.LEDGE if at_right else P.KEY_X0
     f = key_footprint(0, P.Z_BASE) & box(x0 + 0.2, x0 + P.LEDGE - 0.2, -1, P.DEPTH + 1, -1, P.Z_BASE + 1)
+    inner_x = x0 + 0.2 if at_right else x0 + P.LEDGE - 0.2          # 키 밑판과 맞닿는 안쪽 끝은 그대로
+    bottom = f.faces().sort_by(Axis.Z)[0]
+    f = f.fillet(P.BOTTOM_EDGE_R, [e for e in bottom.edges() if abs(e.center().X - inner_x) > 0.05])
     tools = []
     for x, y in j["thumbs"]:
         tools += [cyl(x, y, P.THUMB_HOLE, -1, P.Z_BASE + 1), cyl(x, y, P.THUMB_CB_D, -1, P.THUMB_CB_H)]
@@ -440,7 +530,9 @@ def bezel_chamfer_tool(x, y, ww, wd):
 def key_case():
     """(b) 키 유닛 상부 케이스 = 스위치 플레이트 + 측벽 + 베젤 일체 (8001)."""
     x0, x1 = P.KEY_X0, P.KEY_X1
-    outer = key_footprint(P.Z_BASE, P.Z_CASE) + (step_ring(P.KEY_X0, P.KEY_X1)        # 치마: 키 밑판이 있는 앞·뒤 변만
+    outer = key_footprint(P.Z_BASE, P.Z_CASE)
+    outer = outer.chamfer(P.CASE_TOP_CH, None, outer.faces().sort_by(Axis.Z)[-1].edges())   # 상판 밑 그림자 선
+    outer = outer + (step_ring(P.KEY_X0, P.KEY_X1)        # 치마: 키 밑판이 있는 앞·뒤 변만
              & box(P.KEY_X0 + P.LEDGE + 0.2, P.KEY_X1 - P.LEDGE - 0.2, -1, P.DEPTH + 1, -50, 50))
     inner = box(x0 + P.WALL, x1 - P.WALL, P.WALL, P.DEPTH - P.WALL, P.Z_BASE - 1, P.Z_LEDGE0)
     c = outer - inner
@@ -493,27 +585,32 @@ def key_case():
         tools.append(bezel_chamfer_tool(x, y, P.AUX_WELL, P.AUX_WELL))
         tools.append(box(x - P.SW_HOLE / 2, x + P.SW_HOLE / 2,
                          y - P.SW_HOLE / 2, y + P.SW_HOLE / 2, P.Z_LEDGE0 - 1, P.Z_PLATE + 1))
-    for x, y in corner_points(x0, x1):
-        tools.append(cyl(x, y, P.M3_HOLE, P.Z_BASE - 1, P.Z_CASE + 1))
-        tools.append(nut_pocket_from_below(x, y, P.Z_CASE - 6.4))
+    tools += top_bolt_tools_case(x0, x1)            # ① 상판 볼트 + M4 너트
     for x, y in KEY_BASE_SCREWS:                    # ② 나사 + 위에서 넣는 너트
         tools.append(cyl(x, y, P.M3_HOLE, P.Z_BASE - 1, KEY_NUT_Z + 0.01))
         tools.append(nut_pocket_from_top(x, y, KEY_NUT_Z))
-    for x, y in KEY_PCB_SCREWS:
-        tools.append(cyl(x, y, 1.8, P.Z_PCB1 - 1, P.Z_LEDGE0 - 1))
+        tools.append(hex_lead_in(x, y, P.Z_CASE))
+    for x, y in KEY_PCB_SCREWS:                     # ③ PCB 볼트 + 위에서 넣는 너트
+        tools.append(cyl(x, y, P.M3_HOLE, P.Z_PCB1 - 1, KEY_NUT_Z + 0.01))
+        tools.append(nut_pocket_from_top(x, y, KEY_NUT_Z))
+        tools.append(hex_lead_in(x, y, P.Z_CASE))
     for j, slot_side in ((JOINT_A, +1), (JOINT_B, -1)):
         for x, y in j["thumbs"]:                    # 손나사 → 위에서 넣는 너트
             tools.append(cyl(x, y, P.THUMB_HOLE, P.Z_BASE - 1, KEY_NUT_Z + 0.01))
             tools.append(nut_pocket_from_top(x, y, KEY_NUT_Z))
+            tools.append(hex_lead_in(x, y, P.Z_CASE))
         for x, y in j["pins"]:                      # 한쪽 스타디움 딱 맞음, 한쪽 Y 장공 (과구속 방지)
             free = (y - P.YC) * slot_side > 0
             tools.append(pin_hole(x, y, P.Z_BASE - 1, P.Z_PCB1 + 3.0, free=free))
+            tools.append(pin_lead_in(x, y, P.Z_BASE, +1, free=free))
         for x, y in j["magnets"]:
             tools.append(cyl(x, y, P.MAGNET_D + 0.2, P.Z_BASE - 1, P.Z_BASE + P.MAGNET_T))
-    # USB-C (뒤쪽 벽), Pico 위 포켓
+            tools.append(lead_in(x, y, P.MAGNET_D + 0.2, P.Z_BASE, +1))
+    # USB-C (뒤쪽 벽, 바깥 입구 모따기), Pico 위 포켓
     ux, (uw, _, uh) = P.USB_X, P.USB_C
     tools.append(rbox(ux, P.DEPTH - P.WALL / 2, uw + 0.8, P.WALL + 2, 1.2,
                       P.Z_PCB1 - 0.4, P.Z_PCB1 + uh + 0.6))
+    tools.append(usb_entry_chamfer())
     px, py = P.PICO_XY
     tools.append(box(px - P.PICO[0] / 2 - 1, px + P.PICO[0] / 2 + 1,
                      py - P.PICO[1] / 2 - 1, py + P.PICO[1] / 2 + 1, P.Z_BASE, P.Z_PLATE))
@@ -527,8 +624,8 @@ def key_pcb():
     for x, y in KEY_BASE_SCREWS:
         tools.append(cyl(x, y, P.BASE_BOSS_D + 0.6, P.Z_PCB0 - 1, P.Z_PCB1 + 1))
     for x, y in KEY_PCB_SCREWS:
-        tools.append(cyl(x, y, 2.2, P.Z_PCB0 - 1, P.Z_PCB1 + 1))
-    for x, y in corner_points(P.KEY_X0, P.KEY_X1):      # ① 상판 나사 보스가 지나가는 자리
+        tools.append(cyl(x, y, P.M3_HOLE, P.Z_PCB0 - 1, P.Z_PCB1 + 1))
+    for x, y in corner_points(P.KEY_X0, P.KEY_X1):      # ① 상판 볼트 보스가 지나가는 자리
         tools.append(cyl(x, y, P.CORNER_BOSS_D + 0.6, P.Z_PCB0 - 1, P.Z_PCB1 + 1))
     for j in (JOINT_A, JOINT_B):
         for x, y in j["thumbs"]:
@@ -537,13 +634,14 @@ def key_pcb():
             tools.append(stadium(x, y, P.PIN_L + 5.6, P.PIN_W + 5.6, P.Z_PCB0 - 1, P.Z_PCB1 + 1))
         for x, y in j["magnets"]:
             tools.append(cyl(x, y, P.MAGNET_D + 3.6, P.Z_PCB0 - 1, P.Z_PCB1 + 1))
-    for x, y in P.MAIN_KEYS:                     # MX 핫스왑 기본 구멍 + 스태빌 구멍
-        tools.append(cyl(x, y, 4.0, P.Z_PCB0 - 1, P.Z_PCB1 + 1))
+    for x, y in P.MAIN_KEYS + P.AUX_KEYS:        # MX 5핀: 가운데 기둥 + 옆 다리 2 + 핫스왑 핀 2
+        tools.append(cyl(x, y, P.MX_CENTER_POST, P.Z_PCB0 - 1, P.Z_PCB1 + 1))
+        tools += [cyl(*sw_xy(x, y, dx, dy), P.MX_PEG_HOLE, P.Z_PCB0 - 1, P.Z_PCB1 + 1) for dx, dy in P.MX_PEGS]
+        tools += [cyl(*sw_xy(x, y, dx, dy), P.MX_PIN_HOLE, P.Z_PCB0 - 1, P.Z_PCB1 + 1) for dx, dy in P.MX_PINS]
+    for x, y in P.MAIN_KEYS:                     # 스태빌 구멍
         for s in (-1, 1):                         # 2U 스태빌: 구멍 2개 (Ø3.05 / Ø4.0)
             for off, d in (P.STAB_HOLE_A, P.STAB_HOLE_B):
                 tools.append(cyl(x + off, y + s * P.STAB_DY, d, P.Z_PCB0 - 1, P.Z_PCB1 + 1))
-    for x, y in P.AUX_KEYS:
-        tools.append(cyl(x, y, 4.0, P.Z_PCB0 - 1, P.Z_PCB1 + 1))
     return cut(pcb, tools)
 
 
@@ -557,7 +655,10 @@ def key_electronics():
                                 P.DEPTH - P.WALL + 0.5, P.Z_PCB1, P.Z_PCB1 + uh)))
     sockets = []
     for x, y in P.MAIN_KEYS + P.AUX_KEYS:        # 핫스왑 소켓 (PCB 밑면)
-        sockets.append(box(x - 5.5, x + 5.5, y - 6.5, y - 0.5, P.Z_PCB0 - 1.8, P.Z_PCB0))
+        sockets.append(socket_body(x, y, P.Z_PCB0 - 1.8, P.Z_PCB0)                 # 실제 소켓은 가운데 기둥을 비켜 감
+                       - cyl(x, y, P.MX_CENTER_POST + 0.4, P.Z_PCB0 - 3, P.Z_PCB0 + 1)
+                       - Compound([cyl(*sw_xy(x, y, dx, dy), P.MX_PEG_HOLE + 0.4, P.Z_PCB0 - 3, P.Z_PCB0 + 1)
+                                   for dx, dy in P.MX_PEGS]))
     parts.append(("핫스왑 소켓", Compound(sockets)))
     pogos = []
     for j in (JOINT_A, JOINT_B):
@@ -573,6 +674,22 @@ def cross(x, y, a, b, z0, z1):
         box(x - b / 2, x + b / 2, y - a / 2, y + a / 2, z0, z1))
 
 
+def sw_xy(x, y, dx, dy):
+    """스위치 중심 (x, y) 기준 오프셋을 SWITCH_ROT만큼 돌린 전역 좌표."""
+    a = math.radians(P.SWITCH_ROT)
+    return x + dx * math.cos(a) - dy * math.sin(a), y + dx * math.sin(a) + dy * math.cos(a)
+
+
+def socket_body(x, y, z0, z1, grow=0.0):
+    """핫스왑 소켓 몸체 (회전 반영)."""
+    x0, x1, y0, y1 = P.SOCKET_BOX
+    c = sw_xy(x, y, (x0 + x1) / 2, (y0 + y1) / 2)
+    w, d = x1 - x0 + 2 * grow, y1 - y0 + 2 * grow
+    if round(P.SWITCH_ROT) % 180 == 90:
+        w, d = d, w
+    return box(c[0] - w / 2, c[0] + w / 2, c[1] - d / 2, c[1] + d / 2, z0, z1)
+
+
 def mx_switch(x, y, travel=0.0):
     """MX 스위치 외형 (근사). 윗하우징에 슬라이더 통로(Ø7)가 있어 키캡 보스가 눌릴 때 들어간다.
     travel: 눌린 양 (스템·슬라이더만 내려감)."""
@@ -582,7 +699,11 @@ def mx_switch(x, y, travel=0.0):
            .fuse(box(x - 7.0, x + 7.0, y - 7.0, y + 7.0, P.Z_LEDGE0, P.Z_PLATE)))
     top = top - cyl(x, y, 7.0, zt - 4.8, zt + 1)
     stem = cross(x, y, 4.0, 1.1, zt - 4.6 - travel, zt + P.MX_STEM_PROTRUDE - travel)
-    return bottom.fuse(top, stem)
+    zb = P.Z_PCB1 - 3.3                                    # 다리·핀 끝 (하우징 밑에서 3.3)
+    legs = [cyl(x, y, P.MX_CENTER_POST - 0.1, zb + 0.3, P.Z_PCB1)]
+    legs += [cyl(*sw_xy(x, y, dx, dy), P.MX_PEG_HOLE - 0.1, zb + 0.3, P.Z_PCB1) for dx, dy in P.MX_PEGS]
+    legs += [cyl(*sw_xy(x, y, dx, dy), 1.5, zb, P.Z_PCB1) for dx, dy in P.MX_PINS]
+    return bottom.fuse(top, stem, *legs)
 
 
 def stab_housings(x, y):
@@ -629,20 +750,19 @@ def keycap(x, y, w, d, stabs=False):
 
 
 def top_plate(x0, x1, holes):
-    """(c) 투명 아크릴 3mm 상판 (레이저 컷), 모서리 ① M3 접시나사 4개."""
+    """(c) 투명 아크릴 상판 (CNC): 윗면 45° 모따기, 모서리 ① 상판 볼트 4점 (ISO 7380-1 M4 버튼머리)."""
     t = footprint(x0, x1, P.Z_SKIN, P.Z_TOP)
     # 윗면 바깥 테두리 45° 모따기 (구멍을 뚫기 전이라 윗면 모서리 = 바깥 테두리뿐)
     t = t.chamfer(P.TOP_EDGE_CH, None, t.faces().sort_by(Axis.Z).last.edges())
     tools = list(holes)
-    for x, y in corner_points(x0, x1):
-        tools += csk_hole_from_top(x, y, P.Z_TOP, P.TOP_T)
+    tools += [cyl(x, y, P.TOP_BOLT_HOLE, P.Z_SKIN - 1, P.Z_TOP + 1) for x, y in corner_points(x0, x1)]   # ① 상판 볼트
     return cut(t, tools)
 
 
 def skin(x0, x1, holes):
     s = footprint(x0, x1, P.Z_CASE, P.Z_SKIN, inset=0.5)
     tools = list(holes)
-    tools += [cyl(x, y, P.M3_HOLE + 0.6, P.Z_CASE - 1, P.Z_SKIN + 1) for x, y in corner_points(x0, x1)]
+    tools += [cyl(x, y, P.TOP_BOLT_HOLE + 0.5, P.Z_CASE - 1, P.Z_SKIN + 1) for x, y in corner_points(x0, x1)]
     return cut(s, tools)
 
 
@@ -720,10 +840,13 @@ def hw(name, shapes, color, spec, layer, count=None):
     return (name, Compound(shapes), color, 1.0, f"hw:{spec}|{count or len(shapes)}", layer)
 
 
-def bottom_bolts(name, points, z_need):
-    """바닥 카운터보어에서 박는 M3 렌치볼트: 머리 면(BOTTOM_CB)에서 z_need까지 닿는 표준 길이."""
-    L = HW.pick_length(z_need - P.BOTTOM_CB)
-    return hw(name, [HW.screw(x, y, P.BOTTOM_CB, 3.0, L, "socket", +1) for x, y in points],
+def bottom_bolts(name, points, z_need, face=None):
+    """바닥 카운터보어에서 박는 M3 렌치볼트 (모두 BOLT_M3_SOCKET 한 길이).
+    face: 머리가 닿는 면 높이 (기본 BOTTOM_CB). z_need: 볼트 끝이 닿아야 하는 높이 (너트 윗면·인서트 물림)."""
+    face = P.BOTTOM_CB if face is None else face
+    L = P.BOLT_M3_SOCKET
+    assert face + L >= z_need - 1e-6, f"{name}: M3×{L}로 닿지 않음 ({face + L:.1f} < {z_need:.1f})"
+    return hw(name, [HW.screw(x, y, face, 3.0, L, "socket", +1) for x, y in points],
               HW.STEEL, f"M3×{L} 렌치볼트 (ISO 4762)", 0)
 
 
@@ -732,8 +855,13 @@ def key_foam():
     f = box(P.KEY_X0 + P.LEDGE + 1, P.KEY_X1 - P.LEDGE - 1, P.WALL + 0.5, P.DEPTH - P.WALL - 0.5,
             P.Z_BASE, P.Z_BASE + P.FOAM_T)
     z0, z1 = P.Z_BASE - 1, P.Z_BASE + P.FOAM_T + 1
-    tools = [box(x - 6.5, x + 6.5, y - 7.5, y + 0.5, z0, z1) for x, y in P.MAIN_KEYS + P.AUX_KEYS]   # 핫스왑 소켓
-    tools += [cyl(x, y, 6.0, z0, z1) for x, y in KEY_PCB_SCREWS]                                     # ③ 나사 머리
+    tools = []
+    for x, y in P.MAIN_KEYS + P.AUX_KEYS:            # 핫스왑 소켓, 스위치 다리, 소켓 받침 기둥
+        tools.append(socket_body(x, y, z0, z1, grow=0.8))
+        tools.append(cyl(x, y, P.MX_CENTER_POST + 1.0, z0, z1))
+        tools += [cyl(*sw_xy(x, y, dx, dy), P.MX_PEG_HOLE + 1.0, z0, z1) for dx, dy in P.MX_PEGS]
+        tools += [cyl(*sw_xy(x, y, dx, dy), P.SOCKET_POST_D + 0.6, z0, z1) for dx, dy in P.SOCKET_POSTS]
+    tools += [cyl(x, y, 7.0, z0, z1) for x, y in KEY_PCB_SCREWS]                                     # ③ 볼트 머리
     tools += [cyl(x, y, P.BASE_BOSS_D + 1.6, z0, z1) for x, y in KEY_BASE_SCREWS]                    # ② 보스
     for x, y in P.MAIN_KEYS:                                                                          # 스태빌 돌기
         for s in (-1, 1):
@@ -744,32 +872,31 @@ def key_foam():
 
 
 def tt_hardware():
-    corners = corner_points(P.TT_X0, P.SEAM_X)
     ribbon = [box(10.0, 147.0, P.YC - 4, P.YC + 4, P.Z_BASE + 0.2, P.Z_BASE + 1.0),          # 기둥 → 끝 벽
               box(140.0, 147.0, P.YC - 4, P.YC + 4, P.Z_BASE - 1.5, P.Z_BASE + 1.0),          # 턱 홈으로 내려감
               box(140.0, P.JOINT_X - P.PAD_BOARD[0] / 2, P.YC - 4, P.YC + 4, P.Z_BASE - 1.5, P.Z_BASE - 0.7),
               cyl(119.0, P.YC, 2.0, P.Z_BASE + 1.0, P.Z_CASE)]                                # LED 링 선
     return [
-        hw("① 상판 나사 ×4", [HW.screw(x, y, P.Z_TOP, 3.0, TOP_SCREW_L, "csk", -1) for x, y in corners],
-           HW.STEEL, f"M3×{TOP_SCREW_L} 접시머리 (ISO 10642)", 5),
-        hw("① 너트 M3 ×4", [HW.nut(x, y, TOP_NUT_Z1 - 2.4, 3.0) for x, y in corners], HW.NUTC, "M3 육각 너트", 2),
+        hw("① 상판 볼트 ×4", [HW.screw(x, y, P.Z_TOP, P.TOP_BOLT_D, TOP_BOLT_L, "button", -1)
+                             for x, y in corner_points(P.TT_X0, P.SEAM_X)],
+           HW.STEEL, f"M4×{TOP_BOLT_L} 버튼머리 육각 렌치볼트 (ISO 7380-1)", 5),
+        hw("① 너트 M4 ×4", [HW.nut(x, y, TOP_NUT_Z1 - HW.NUT[P.TOP_BOLT_D][1], P.TOP_BOLT_D)
+                           for x, y in corner_points(P.TT_X0, P.SEAM_X)], HW.NUTC, "M4 육각 너트", 2),
         bottom_bolts(f"② 밑판 나사 ×{len(TT_BASE_SCREWS)}", TT_BASE_SCREWS, TT_BASE_NUT_Z + 2.4),
         hw("② 너트 M3 (턴테이블)", [HW.nut(x, y, TT_BASE_NUT_Z, 3.0) for x, y in TT_BASE_SCREWS], HW.NUTC, "M3 육각 너트", 2),
-        bottom_bolts("받침 선반 나사 ×4", shelf_screws(), P.Z_CASE + 4.0),
+        bottom_bolts("받침 선반 나사 ×4", shelf_screws(), P.Z_CASE + 2.5, face=P.SHELF_CB),
         hw("받침 선반 인서트 ×4", [HW.insert(x, y, P.Z_CASE) for x, y in shelf_screws()],
            HW.BRASS, "M3 황동 인서트 Ø4.2×5 (압입·접착)", 4),
         bottom_bolts("받침 기둥 나사 ×4", hub_screws(), P.Z_BASE + 3.0 + 2.4),
         hw("받침 기둥 너트 M3 ×4", [HW.nut(x, y, P.Z_BASE + 3.0, 3.0) for x, y in hub_screws()], HW.NUTC, "M3 육각 너트", 1),
         hw("받침 기둥 인서트 ×4", [HW.insert(x, y, zr(4.0) - 5.0) for x, y in at45(P.SEAT_SCREW_R)],
            HW.BRASS, "M3 황동 인서트 Ø4.2×5 (압입·접착)", 1),
-        hw("베어링 시트 나사 M3×8 버튼 ×4", [HW.screw(x, y, zr(7.2), 3.0, 8, "button", -1) for x, y in at45(P.SEAT_SCREW_R)],
-           HW.STEEL, "M3×8 버튼머리 (ISO 7380)", 2),
-        hw("회전부 나사 M2.5×5", [HW.screw(0, P.YC, zr(4.2), 2.5, 5, "cheese", +1)], HW.STEEL, "M2.5×5 납작머리 (ISO 1207)", 3),
-        hw("회전부 너트 M2.5", [HW.nut(0, P.YC, zr(8.0), 2.5)], HW.NUTC, "M2.5 육각 너트", 5),
-        hw("원반 나사 M3×12 버튼 ×4", [HW.screw(x, y, P.Z_DISC, 3.0, 12, "button", -1) for x, y in at45(P.DISC_SCREW_R)],
+        hw("베어링 시트 나사 ×4", [HW.screw(x, y, zr(7.2), 3.0, P.BOLT_M3_BUTTON[1], "button", -1) for x, y in at45(P.SEAT_SCREW_R)],
+           HW.STEEL, f"M3×{P.BOLT_M3_BUTTON[1]} 버튼머리 (ISO 7380)", 2),
+        hw("원반 나사 M3×12 버튼 ×4", [HW.screw(x, y, P.Z_DISC, 3.0, P.BOLT_M3_BUTTON[1], "button", -1) for x, y in at45(P.DISC_SCREW_R)],
            HW.STEEL, "M3×12 버튼머리 (ISO 7380)", 6),
         hw("원반 너트 M3 ×4", [HW.nut(x, y, zr(5.13) - 2.4, 3.0) for x, y in at45(P.DISC_SCREW_R)], HW.NUTC, "M3 육각 너트", 3),
-        hw("실리콘 발 ×4 (턴테이블)", [HW.disc_magnet(x, y, -2.0, 12.0, 2.0) for x, y in TT_FEET],
+        hw("실리콘 발 ×4 (턴테이블)", [HW.disc_magnet(x, y, P.FOOT_POCKET - P.FOOT_T, P.FOOT_D, P.FOOT_T) for x, y in TT_FEET],
            HW.RUBBER, "실리콘 미끄럼 방지 발 Ø12×2", 0),
         hw("7선 리본 케이블 (센서 4 + LED 3)", ribbon, HW.WIRE, "7선 리본 케이블 (실리콘 28AWG, 약 0.2m)", 1, count=1),
     ]
@@ -777,18 +904,20 @@ def tt_hardware():
 
 def key_hardware(join_port="A"):
     """join_port: 턴테이블 유닛이 붙는 쪽 (1P = A). 반대쪽은 빈 끝 받침을 손나사로 고정."""
-    corners = corner_points(P.KEY_X0, P.KEY_X1)
     jp, fp = (JOINT_A, JOINT_B) if join_port == "A" else (JOINT_B, JOINT_A)
     thumb_face = P.THUMB_CB_H
     tl = HW.pick_length(KEY_NUT_Z + 2.4 - thumb_face, (6, 8, 10, 12, 16, 20, 25))   # DIN 653 길이
     return [
-        hw("① 상판 나사 ×4", [HW.screw(x, y, P.Z_TOP, 3.0, TOP_SCREW_L, "csk", -1) for x, y in corners],
-           HW.STEEL, f"M3×{TOP_SCREW_L} 접시머리 (ISO 10642)", 5),
-        hw("① 너트 M3 ×4", [HW.nut(x, y, TOP_NUT_Z1 - 2.4, 3.0) for x, y in corners], HW.NUTC, "M3 육각 너트", 2),
+        hw("① 상판 볼트 ×4", [HW.screw(x, y, P.Z_TOP, P.TOP_BOLT_D, TOP_BOLT_L, "button", -1)
+                             for x, y in corner_points(P.KEY_X0, P.KEY_X1)],
+           HW.STEEL, f"M4×{TOP_BOLT_L} 버튼머리 육각 렌치볼트 (ISO 7380-1)", 5),
+        hw("① 너트 M4 ×4", [HW.nut(x, y, TOP_NUT_Z1 - HW.NUT[P.TOP_BOLT_D][1], P.TOP_BOLT_D)
+                           for x, y in corner_points(P.KEY_X0, P.KEY_X1)], HW.NUTC, "M4 육각 너트", 2),
         bottom_bolts(f"② 밑판 나사 ×{len(KEY_BASE_SCREWS)}", KEY_BASE_SCREWS, KEY_NUT_Z + 2.4),
         hw("② 너트 M3 (키)", [HW.nut(x, y, KEY_NUT_Z, 3.0) for x, y in KEY_BASE_SCREWS], HW.NUTC, "M3 육각 너트", 2),
-        hw("③ PCB 나사 M2×4 ×6", [HW.screw(x, y, P.Z_PCB0, 2.0, 4, "pan", +1) for x, y in KEY_PCB_SCREWS],
-           HW.STEEL, "M2×4 냄비머리 태핑 (플라스틱용)", 1),
+        hw("③ PCB 볼트 ×6", [HW.screw(x, y, P.Z_PCB0, 3.0, P.BOLT_M3_BUTTON[0], "button", +1) for x, y in KEY_PCB_SCREWS],
+           HW.STEEL, f"M3×{P.BOLT_M3_BUTTON[0]} 버튼머리 (ISO 7380)", 1),
+        hw("③ 너트 M3 ×6", [HW.nut(x, y, KEY_NUT_Z, 3.0) for x, y in KEY_PCB_SCREWS], HW.NUTC, "M3 육각 너트", 2),
         hw("손나사 너트 M3 ×4", [HW.nut(x, y, KEY_NUT_Z, 3.0) for x, y in JOINT_A["thumbs"] + JOINT_B["thumbs"]],
            HW.NUTC, "M3 육각 너트", 2),
         hw("이음 자석 ×4 (키 유닛)", [HW.disc_magnet(x, y, P.Z_BASE, P.MAGNET_D, P.MAGNET_T)
@@ -799,7 +928,7 @@ def key_hardware(join_port="A"):
         hw("결합 손나사 ×2", [HW.screw(x, y, thumb_face, 3.0, tl, "thumb", +1) for x, y in jp["thumbs"]],
            HW.STEEL, f"M3×{tl} 낮은 널링 손나사 (DIN 653)", 0),
         hw("PCB 밑 흡음 폼", [key_foam()], (0.93, 0.90, 0.70), "PCB 밑 흡음 폼 3mm (PORON 등, 레이저 컷)", 0, count=1),
-        hw("실리콘 발 ×4 (키)", [HW.disc_magnet(x, y, -2.0, 12.0, 2.0) for x, y in KEY_FEET],
+        hw("실리콘 발 ×4 (키)", [HW.disc_magnet(x, y, P.FOOT_POCKET - P.FOOT_T, P.FOOT_D, P.FOOT_T) for x, y in KEY_FEET],
            HW.RUBBER, "실리콘 미끄럼 방지 발 Ø12×2", 0),
     ]
 

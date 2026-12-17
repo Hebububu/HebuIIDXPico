@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import math
 
-from build123d import Align, Compound, Cone, Cylinder, Pos, RegularPolygon, extrude
+from build123d import Align, Compound, Cone, Cylinder, Plane, Pos, RegularPolygon, extrude
 
 MIN = (Align.CENTER, Align.CENTER, Align.MIN)
 
@@ -16,13 +16,42 @@ MIN = (Align.CENTER, Align.CENTER, Align.MIN)
 HEAD = {
     ("csk", 3.0): (6.0, 1.7),        # ISO 10642 / DIN 965 접시머리
     ("button", 3.0): (5.7, 1.65),    # ISO 7380 버튼 머리
+    ("button", 4.0): (7.6, 2.2),     # ISO 7380-1 버튼 머리 M4
     ("cheese", 2.5): (4.5, 1.6),     # ISO 1207 둥근 납작머리
     ("pan", 2.0): (3.8, 1.3),        # ISO 7045 냄비머리 (태핑)
     ("thumb", 3.0): (12.0, 2.5),     # DIN 653 낮은 널링 손나사
     ("socket", 3.0): (5.5, 3.0),     # ISO 4762 렌치볼트
+    ("flange_button", 4.0): (9.4, 2.2),  # ISO 7380-2 플랜지 버튼머리 육각 렌치볼트 (트러스 머리 모양)
 }
 # (맞변 거리 s, 높이 m)
-NUT = {3.0: (5.5, 2.4), 2.5: (5.0, 2.0), 2.0: (4.0, 1.6)}
+NUT = {4.0: (7.0, 3.2), 3.0: (5.5, 2.4), 2.5: (5.0, 2.0), 2.0: (4.0, 1.6)}
+
+
+HEX_KEY = {2.0: 1.5, 2.5: 2.0, 3.0: 2.0, 4.0: 2.5}   # 육각 렌치 구멍 맞변 (버튼머리 기준)
+
+
+def _head(x, y, z0, d, head, up=True):
+    """머리 형상 (z0 = 머리가 닿는 면). 버튼·플랜지 버튼은 둥근 돔 + 육각 렌치 구멍."""
+    dk, k = HEAD[(head, d)]
+    sgn = 1 if up else -1
+    if head in ("button", "flange_button"):
+        dome_d = dk if head == "button" else dk * 0.8
+        fl = 0.0 if head == "button" else min(0.6, k * 0.3)
+        parts = []
+        if fl:
+            parts.append(Cylinder(dk / 2, fl, align=MIN))
+        dome = Pos(0, 0, fl) * Cylinder(dome_d / 2, k - fl, align=MIN)
+        dome = dome.fillet(min(k - fl, dome_d / 2) * 0.7, dome.faces().sort_by().last.edges())
+        h = dome.fuse(*parts) if parts else dome
+        s_ = HEX_KEY.get(d, d * 0.6)
+        h = h - (Pos(0, 0, k - 1.3) * extrude(RegularPolygon(s_ / math.sqrt(3), 6), 2.0))
+    elif head == "socket":
+        h = Cylinder(dk / 2, k, align=MIN) - (Pos(0, 0, k - 1.8) * extrude(RegularPolygon(HEX_KEY.get(d, 2.5) / math.sqrt(3), 6), 2.0))
+    else:
+        h = Cylinder(dk / 2, k, align=MIN)
+    if not up:                      # 아래를 향한 머리 (밑에서 박는 나사)
+        h = h.mirror(Plane.XY)
+    return Pos(x, y, z0) * h
 
 
 def screw(x, y, z_face, d, L, head, dirn):
@@ -32,13 +61,13 @@ def screw(x, y, z_face, d, L, head, dirn):
         if head == "csk":
             h = Pos(x, y, z_face) * Cone(dk / 2, d / 2, k, align=MIN)
         else:
-            h = Pos(x, y, z_face - k) * Cylinder(dk / 2, k, align=MIN)
+            h = _head(x, y, z_face, d, head, up=False)
     else:
         shank = Pos(x, y, z_face - L) * Cylinder(d / 2, L, align=MIN)
         if head == "csk":
             h = Pos(x, y, z_face - k) * Cone(d / 2, dk / 2, k, align=MIN)
         else:
-            h = Pos(x, y, z_face) * Cylinder(dk / 2, k, align=MIN)
+            h = _head(x, y, z_face, d, head, up=True)
     return shank.fuse(h)
 
 
