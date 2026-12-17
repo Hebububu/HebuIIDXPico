@@ -69,7 +69,7 @@ def custom_symbols():
                    left=[("5", "IN", "power_in"), ("4", "EN", "input"), ("3", "ISET", "passive")],
                    right=[("1", "OUT", "power_out")], bottom=[("2", "GND", "power_in")], w=12.7, pitch=5.08),
         # SK6812MINI-E(A): 역실장 RGB LED. 핀 번호는 부품(C5378731) 기준 1 VDD / 2 DOUT / 3 GND / 4 DIN
-        box_symbol("SK6812MINI-E", "D", "SK6812MINI-EA", "HebuIIDXPico:LED_SK6812MINI-E_ReverseMount",
+        box_symbol("SK6812MINI-E", "D", "SK6812MINI-EA", "LED_SMD:LED_SK6812MINI-E_3.2x2.8mm_P1.5mm_ReverseMount",
                    "Reverse-mount addressable RGB LED (SK6812MINI-E/EA)",
                    left=[("4", "DIN", "input")], right=[("2", "DOUT", "output")],
                    top=[("1", "VDD", "power_in")], bottom=[("3", "GND", "power_in")], w=12.7),

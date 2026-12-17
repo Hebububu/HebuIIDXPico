@@ -31,6 +31,26 @@ def bom_rows(sch):
     return [r for r in rows if not r["Ref"].startswith("#")]
 
 
+FOOTPRINTS = [("SW_MX_Hotswap_2U_Stab", "메인 키: MX 5핀 + 핫스왑 소켓 + 2U 스태빌 (밑면에 놓음, 그림은 라이브러리 형태 = 좌우 반전)"),
+              ("SW_MX_Hotswap_1U", "보조 키: MX 5핀 + 핫스왑 소켓 (밑면)"),
+              ("Pogo_SMD_D2.0", "포고 핀 패드 Ø2.2 (밑면)"),
+              ("PogoTarget_2x8_P2.54", "턴테이블 포고 대상 패드 2×8, 페이스트 없음 (경질 금도금)")]
+
+
+def fp_tab(i):
+    return f'<button data-i="{i}">풋프린트</button>'
+
+
+def fp_pane(i):
+    lib = HERE / "lib" / "HebuIIDXPico.pretty"
+    cards = []
+    for name, note in FOOTPRINTS:
+        run("fp", "export", "svg", "--fp", name, "--layers",
+            "F.Cu,F.SilkS,F.Fab,F.CrtYd,Dwgs.User,Edge.Cuts,F.Mask", "-o", str(OUT), str(lib))
+        cards.append(f'<figure><img src="{name}.svg"><figcaption><b>{name}</b><br>{html.escape(note)}</figcaption></figure>')
+    return f'<section data-i="{i}" class="fps">{"".join(cards)}</section>'
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     tabs, panes = [], []
@@ -68,10 +88,12 @@ def main():
  details{{padding:8px 16px;background:#2b3036}} summary{{cursor:pointer}} a{{color:#8ab4ff}}
  table{{border-collapse:collapse;margin:8px 0;font-size:12px}} td,th{{border:1px solid #444;padding:2px 8px;text-align:left}}
  tr.dnp td{{color:#888}}
+ section.fps.on{{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:16px;padding:16px}}
+ .fps figure{{margin:0;background:#fff;color:#222;border-radius:6px;padding:12px}} .fps img{{width:100%;height:340px;object-fit:contain}}
 </style></head><body>
-<header><h1>HebuIIDXPico 스키매틱</h1>{''.join(tabs)}
+<header><h1>HebuIIDXPico 스키매틱</h1>{''.join(tabs)}<!--FP_TAB-->
 <span class="hint">휠: 확대/축소 · 드래그: 이동 · 더블클릭: 전체 보기</span></header>
-{''.join(panes)}
+{''.join(panes)}<!--FP_PANE-->
 <script>
 const views=[...document.querySelectorAll('.view')];
 views.forEach(v=>{{const img=v.querySelector('img');let s=1,x=0,y=0,drag=null;
@@ -84,9 +106,10 @@ views.forEach(v=>{{const img=v.querySelector('img');let s=1,x=0,y=0,drag=null;
  window.addEventListener('mouseup',()=>{{drag=null;v.style.cursor='grab';}});}});
 document.querySelectorAll('header button').forEach(b=>b.onclick=()=>{{
  document.querySelectorAll('header button,section').forEach(e=>e.classList.toggle('on',e.dataset.i===b.dataset.i));
- views[b.dataset.i]._fit();}});
+ if(views[b.dataset.i])views[b.dataset.i]._fit();}});
 </script></body></html>"""
     index = OUT / "index.html"
+    page = page.replace("<!--FP_TAB-->", fp_tab(len(BOARDS))).replace("<!--FP_PANE-->", fp_pane(len(BOARDS)))
     index.write_text(page, encoding="utf-8")
     print(index)
     if "--open" in sys.argv:

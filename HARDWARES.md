@@ -475,7 +475,9 @@
 - [ ] **시제품 진동 검증**: 격렬한 플레이 중 오류 계수기 기록 + 오실로스코프로 DET·+5V 순간 끊김, TT_LED ↔ I2C crosstalk 확인. 오류가 남으면 고정 배선(원작 힌지 방식) 또는 턴테이블 유닛 MCU + CRC 직렬 통신 방식(대안 E)으로 전환 검토
 - [ ] 키 LED 부품과 개수 확정 → `BUTTON_RGB_NUM` / `BUTTON_RGB_MAP` 갱신 여부
 - [x] 스키매틱 (2026-12-17): `pcb/gen_schematic.py`가 `pcb/main`, `pcb/tt_pad`, `pcb/tt_sensor` 3개 KiCad 프로젝트를 만든다 (ERC 오류 0, 심볼 라이브러리는 `pcb/build_lib.py`). 부품·LCSC 번호는 §10
-- [ ] 사용자 풋프린트 5종 (레이아웃 단계): MX 핫스왑 1U / 2U+스태빌, SK6812MINI-E 역실장(+ 구멍), 포고 핀, 포고 대상 패드 2×8
+- [x] 사용자 풋프린트 (2026-12-17, `pcb/gen_footprints.py`): `SW_MX_Hotswap_1U`, `SW_MX_Hotswap_2U_Stab`, `Pogo_SMD_D2.0`, `PogoTarget_2x8_P2.54`. 키 LED는 KiCad 기본 `LED_SMD:LED_SK6812MINI-E_..._ReverseMount` (패드 번호가 부품과 같음). 핫스왑·포고·LED는 **PCB 밑면(B.Cu)에 놓는다**
+  - 핫스왑 소켓 패드는 JLC(EasyEDA) 풋프린트 기준 (구멍 → 패드 3.55, 2.5 × 2.55). JLC 위치 파일은 소켓 중심 기준이라 CPL 만들 때 `FT Position Offset` / 회전 확인 필요
+- [ ] **소켓 받침 기둥 ↔ 키 LED 간섭 (cad)**: `SOCKET_POSTS`의 (0, −4.5) 기둥(Ø4, PCB 밑 0.1까지)이 역실장 LED 자리(스위치 중심 기준 LED 창 쪽 5.08, 몸체 3.2 × 2.8, 패드 x ±2.05~3.4)와 겹친다. 예: (±5.5, −4.5) 두 개로 옮기거나 LED 자리를 피해 따낸다. 흡음 폼도 LED 자리 따냄
 - [ ] 포고 핀 BWCD-L3.5W2.0H1.0의 행정(H1.0이 행정인지) 데이터시트 확인 → 3mm 간격에서 압축량 맞춤
 - [ ] SY6280AAC I_LIM = 6800 / R_SET 공식 데이터시트 확인 (6.8kΩ → 약 1A)
 - [ ] (선택) 원작 `TODOS.md`의 리본 케이블·실리콘 힌지·1P/2P 키보드 베이스 항목을 이 구조에 맞게 정리

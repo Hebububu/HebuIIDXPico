@@ -132,7 +132,7 @@ def main_board():
         n = int(ref[1:])
         label = f"KEY{n}" if n <= 7 else f"AUX{n - 7}"
         led_parts.append(Part(ref, "HebuIIDXPico:SK6812MINI-E", f"SK6812MINI-EA ({label})",
-                              "HebuIIDXPico:LED_SK6812MINI-E_ReverseMount",
+                              "LED_SMD:LED_SK6812MINI-E_3.2x2.8mm_P1.5mm_ReverseMount",
                               {"1": "+5V", "2": dout, "3": "GND", "4": din}, LCSC["led"]))
         din = dout
     led_parts += [C(f"C{5 + i}", "100nF", "+5V") for i in range(11)]
@@ -263,7 +263,7 @@ BOARDS = {"main": main_board, "tt_pad": tt_pad_board, "tt_sensor": tt_sensor_boa
 STOCK_SYM = ["power", "Device", "Switch", "74xGxx", "Power_Protection", "Regulator_Linear",
              "Sensor_Magnetic", "Connector_Generic", "Connector_Generic_MountingPin", "Mechanical"]
 STOCK_FP = ["Resistor_SMD", "Capacitor_SMD", "Package_TO_SOT_SMD", "Button_Switch_SMD", "MountingHole",
-            "Connector_Wire", "Connector_JST"]
+            "Connector_Wire", "Connector_JST", "LED_SMD"]
 
 
 def lib_table(kind, own, stock, pattern):

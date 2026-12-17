@@ -1707,7 +1707,7 @@
 					(font (size 1.27 1.27))
 				)
 			)
-			(property "Footprint" "HebuIIDXPico:LED_SK6812MINI-E_ReverseMount"
+			(property "Footprint" "LED_SMD:LED_SK6812MINI-E_3.2x2.8mm_P1.5mm_ReverseMount"
 				(at 0 0 0)
 				(effects
 					(font (size 1.27 1.27))
@@ -6839,7 +6839,7 @@
 				(justify left top)
 			)
 		)
-		(property "Footprint" "HebuIIDXPico:LED_SK6812MINI-E_ReverseMount"
+		(property "Footprint" "LED_SMD:LED_SK6812MINI-E_3.2x2.8mm_P1.5mm_ReverseMount"
 			(at 208.28 228.6 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -7015,7 +7015,7 @@
 				(justify left top)
 			)
 		)
-		(property "Footprint" "HebuIIDXPico:LED_SK6812MINI-E_ReverseMount"
+		(property "Footprint" "LED_SMD:LED_SK6812MINI-E_3.2x2.8mm_P1.5mm_ReverseMount"
 			(at 259.08 228.6 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -7191,7 +7191,7 @@
 				(justify left top)
 			)
 		)
-		(property "Footprint" "HebuIIDXPico:LED_SK6812MINI-E_ReverseMount"
+		(property "Footprint" "LED_SMD:LED_SK6812MINI-E_3.2x2.8mm_P1.5mm_ReverseMount"
 			(at 309.88 228.6 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -7367,7 +7367,7 @@
 				(justify left top)
 			)
 		)
-		(property "Footprint" "HebuIIDXPico:LED_SK6812MINI-E_ReverseMount"
+		(property "Footprint" "LED_SMD:LED_SK6812MINI-E_3.2x2.8mm_P1.5mm_ReverseMount"
 			(at 360.68 228.6 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -7543,7 +7543,7 @@
 				(justify left top)
 			)
 		)
-		(property "Footprint" "HebuIIDXPico:LED_SK6812MINI-E_ReverseMount"
+		(property "Footprint" "LED_SMD:LED_SK6812MINI-E_3.2x2.8mm_P1.5mm_ReverseMount"
 			(at 408.94 228.6 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -7719,7 +7719,7 @@
 				(justify left top)
 			)
 		)
-		(property "Footprint" "HebuIIDXPico:LED_SK6812MINI-E_ReverseMount"
+		(property "Footprint" "LED_SMD:LED_SK6812MINI-E_3.2x2.8mm_P1.5mm_ReverseMount"
 			(at 55.88 274.32 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -7895,7 +7895,7 @@
 				(justify left top)
 			)
 		)
-		(property "Footprint" "HebuIIDXPico:LED_SK6812MINI-E_ReverseMount"
+		(property "Footprint" "LED_SMD:LED_SK6812MINI-E_3.2x2.8mm_P1.5mm_ReverseMount"
 			(at 111.76 274.32 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -8071,7 +8071,7 @@
 				(justify left top)
 			)
 		)
-		(property "Footprint" "HebuIIDXPico:LED_SK6812MINI-E_ReverseMount"
+		(property "Footprint" "LED_SMD:LED_SK6812MINI-E_3.2x2.8mm_P1.5mm_ReverseMount"
 			(at 160.02 274.32 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -8247,7 +8247,7 @@
 				(justify left top)
 			)
 		)
-		(property "Footprint" "HebuIIDXPico:LED_SK6812MINI-E_ReverseMount"
+		(property "Footprint" "LED_SMD:LED_SK6812MINI-E_3.2x2.8mm_P1.5mm_ReverseMount"
 			(at 208.28 274.32 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -8423,7 +8423,7 @@
 				(justify left top)
 			)
 		)
-		(property "Footprint" "HebuIIDXPico:LED_SK6812MINI-E_ReverseMount"
+		(property "Footprint" "LED_SMD:LED_SK6812MINI-E_3.2x2.8mm_P1.5mm_ReverseMount"
 			(at 259.08 274.32 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -8599,7 +8599,7 @@
 				(justify left top)
 			)
 		)
-		(property "Footprint" "HebuIIDXPico:LED_SK6812MINI-E_ReverseMount"
+		(property "Footprint" "LED_SMD:LED_SK6812MINI-E_3.2x2.8mm_P1.5mm_ReverseMount"
 			(at 309.88 274.32 0)
 			(effects
 				(font (size 1.27 1.27))
