@@ -1,0 +1,16 @@
+{
+  "meta": {
+    "filename": "HebuIIDXPico_tt_sensor.kicad_pro",
+    "version": 3
+  },
+  "schematic": {
+    "legacy_lib_dir": "",
+    "legacy_lib_list": []
+  },
+  "sheets": [
+    [
+      "446bde17-4597-5200-9cd6-3dac3cd8cbb6",
+      "Root"
+    ]
+  ]
+}

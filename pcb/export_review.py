@@ -1,0 +1,97 @@
+"""스키매틱 3장을 SVG/PDF로 내보내고, 브라우저에서 확대·이동하며 보는 검토 페이지를 만든다.
+
+사용: python pcb/export_review.py [--open]
+출력: out/pcb/review/index.html (+ *.svg, *.pdf)
+"""
+import csv
+import html
+import io
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).parent
+OUT = HERE.parent / "out" / "pcb" / "review"
+KICAD_CLI = os.path.expandvars(r"%LOCALAPPDATA%\Programs\KiCad\10.0\bin\kicad-cli.exe")
+BOARDS = [("main", "키 유닛 메인 PCB"), ("tt_pad", "턴테이블 패드 보드"), ("tt_sensor", "턴테이블 센서 보드")]
+
+
+def run(*args):
+    return subprocess.run([KICAD_CLI, *args], check=True, capture_output=True, text=True, encoding="utf-8").stdout
+
+
+def bom_rows(sch):
+    tmp = OUT / "_bom.csv"
+    run("sch", "export", "bom", "--fields", "Reference,Value,Footprint,LCSC,${DNP}",
+        "--labels", "Ref,Value,Footprint,LCSC,DNP", "--group-by", "Value,Footprint,LCSC,${DNP}",
+        "--ref-range-delimiter", "", "-o", str(tmp), str(sch))
+    rows = list(csv.DictReader(io.StringIO(tmp.read_text(encoding="utf-8-sig"))))
+    tmp.unlink()
+    return [r for r in rows if not r["Ref"].startswith("#")]
+
+
+def main():
+    OUT.mkdir(parents=True, exist_ok=True)
+    tabs, panes = [], []
+    for i, (b, title) in enumerate(BOARDS):
+        sch = next((HERE / b).glob("*.kicad_sch"))
+        run("sch", "export", "svg", "--exclude-drawing-sheet", "-o", str(OUT), str(sch))
+        run("sch", "export", "pdf", "-o", str(OUT / f"{sch.stem}.pdf"), str(sch))
+        svg = f"{sch.stem}.svg"
+        rows = bom_rows(sch)
+        trs = "".join(
+            "<tr{}><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>".format(
+                ' class="dnp"' if r.get("DNP") else "",
+                html.escape(r["Ref"]), html.escape(r["Value"]),
+                html.escape(r["Footprint"].split(":")[-1]),
+                html.escape(r["LCSC"] or ("DNP" if r.get("DNP") else "")))
+            for r in rows)
+        tabs.append(f'<button data-i="{i}"{" class=on" if i == 0 else ""}>{title}</button>')
+        panes.append(f'''<section data-i="{i}"{" class=on" if i == 0 else ""}>
+  <div class="view"><img src="{svg}" draggable="false"></div>
+  <details><summary>부품표 ({len(rows)}줄) · <a href="{sch.stem}.pdf" target="_blank">PDF</a></summary>
+  <table><tr><th>Ref</th><th>Value</th><th>Footprint</th><th>LCSC</th></tr>{trs}</table></details>
+</section>''')
+    page = f"""<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>HebuIIDXPico 스키매틱 검토</title>
+<style>
+ body{{margin:0;font:14px/1.5 "Malgun Gothic",system-ui,sans-serif;background:#1f2328;color:#e6e6e6}}
+ header{{padding:10px 16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#2b3036}}
+ header h1{{font-size:16px;margin:0 12px 0 0}}
+ header button{{background:#3a4048;color:#ddd;border:0;padding:6px 12px;border-radius:4px;cursor:pointer}}
+ header button.on{{background:#4c8bf5;color:#fff}}
+ header .hint{{margin-left:auto;color:#9aa;font-size:12px}}
+ section{{display:none}} section.on{{display:block}}
+ .view{{height:calc(100vh - 110px);overflow:hidden;background:#f5f4ef;cursor:grab;position:relative}}
+ .view img{{position:absolute;transform-origin:0 0;user-select:none}}
+ details{{padding:8px 16px;background:#2b3036}} summary{{cursor:pointer}} a{{color:#8ab4ff}}
+ table{{border-collapse:collapse;margin:8px 0;font-size:12px}} td,th{{border:1px solid #444;padding:2px 8px;text-align:left}}
+ tr.dnp td{{color:#888}}
+</style></head><body>
+<header><h1>HebuIIDXPico 스키매틱</h1>{''.join(tabs)}
+<span class="hint">휠: 확대/축소 · 드래그: 이동 · 더블클릭: 전체 보기</span></header>
+{''.join(panes)}
+<script>
+const views=[...document.querySelectorAll('.view')];
+views.forEach(v=>{{const img=v.querySelector('img');let s=1,x=0,y=0,drag=null;
+ const apply=()=>img.style.transform=`translate(${{x}}px,${{y}}px) scale(${{s}})`;
+ const fit=()=>{{const w=img.naturalWidth||1,h=img.naturalHeight||1;s=Math.min(v.clientWidth/w,v.clientHeight/h);x=(v.clientWidth-w*s)/2;y=(v.clientHeight-h*s)/2;apply();}};
+ img.onload=fit; if(img.complete)fit(); v.ondblclick=fit; v._fit=fit;
+ v.onwheel=e=>{{e.preventDefault();const r=v.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top,k=e.deltaY<0?1.2:1/1.2;x=mx-(mx-x)*k;y=my-(my-y)*k;s*=k;apply();}};
+ v.onmousedown=e=>{{drag=[e.clientX-x,e.clientY-y];v.style.cursor='grabbing';}};
+ window.addEventListener('mousemove',e=>{{if(drag){{x=e.clientX-drag[0];y=e.clientY-drag[1];apply();}}}});
+ window.addEventListener('mouseup',()=>{{drag=null;v.style.cursor='grab';}});}});
+document.querySelectorAll('header button').forEach(b=>b.onclick=()=>{{
+ document.querySelectorAll('header button,section').forEach(e=>e.classList.toggle('on',e.dataset.i===b.dataset.i));
+ views[b.dataset.i]._fit();}});
+</script></body></html>"""
+    index = OUT / "index.html"
+    index.write_text(page, encoding="utf-8")
+    print(index)
+    if "--open" in sys.argv:
+        os.startfile(index)
+
+
+if __name__ == "__main__":
+    main()

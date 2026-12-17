@@ -9,3 +9,9 @@ out/
 # OS
 Thumbs.db
 desktop.ini
+
+# KiCad
+*-backups/
+*.kicad_prl
+fp-info-cache
+pcb/**/production/

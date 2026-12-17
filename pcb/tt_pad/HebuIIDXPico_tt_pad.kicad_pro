@@ -1,0 +1,16 @@
+{
+  "meta": {
+    "filename": "HebuIIDXPico_tt_pad.kicad_pro",
+    "version": 3
+  },
+  "schematic": {
+    "legacy_lib_dir": "",
+    "legacy_lib_list": []
+  },
+  "sheets": [
+    [
+      "75c60990-ae3a-5159-a144-c2baff6ecef6",
+      "Root"
+    ]
+  ]
+}
