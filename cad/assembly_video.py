@@ -76,6 +76,15 @@ def entries(names):
 
 KEY_OFFSET = np.array([170.0, 0.0, 0.0])   # 키 유닛을 조립하는 자리 (옆)
 DROP = 70.0                                # 부품이 떨어지기 시작하는 높이
+DROP_FASTENER = 35.0                       # 체결 부품이 떨어지기(올라오기) 시작하는 거리
+# 이름에 이 말이 들어간 부품은 하나씩 차례로 끼운다 (나사·볼트는 돌면서 들어감)
+FASTENER_WORDS = ("나사", "볼트", "너트", "인서트", "와셔")
+SPIN_WORDS = ("나사", "볼트")
+SPIN_TURNS = 3.0                           # 나사가 들어가며 도는 바퀴 수
+
+
+def is_fastener(name: str) -> bool:
+    return any(w in name for w in FASTENER_WORDS)
 
 
 def ease(t: float) -> float:
@@ -84,13 +93,18 @@ def ease(t: float) -> float:
 
 
 def load_parts(tmp: Path):
-    """housing의 부품 → PyVista 메시. 반환: {(unit, name): (mesh, rgb, alpha)}"""
+    """housing의 부품 → PyVista 메시. 반환: {(unit, name): ([mesh, ...], rgb, alpha)}
+    체결 부품은 개수만큼 메시를 나눠 하나씩 움직일 수 있게 한다."""
     parts = {}
     for unit, items in (("tt", H.build_turntable_unit()), ("key", H.build_key_unit())):
         for i, (name, shape, rgb, alpha, *_rest) in enumerate(items):
-            f = tmp / f"{unit}_{i}.stl"
-            export_stl(shape, str(f), tolerance=0.05, angular_tolerance=0.2)
-            parts[(unit, name)] = (pv.read(str(f)), rgb, alpha)
+            pieces = shape.solids() if is_fastener(name) else [shape]
+            meshes = []
+            for k, piece in enumerate(pieces):
+                f = tmp / f"{unit}_{i}_{k}.stl"
+                export_stl(piece, str(f), tolerance=0.05, angular_tolerance=0.2)
+                meshes.append(pv.read(str(f)))
+            parts[(unit, name)] = (meshes, rgb, alpha)
     return parts
 
 
@@ -100,7 +114,10 @@ def main():
     a = ap.parse_args()
     fps = 15 if a.fast else 30
     size = (960, 540) if a.fast else (1920, 1080)
-    t_step, t_hold, t_join, t_orbit = (0.5, 0.15, 1.5, 2.0) if a.fast else (1.0, 0.35, 3.0, 6.0)
+    # 움직임은 빠르게, 단계마다 머무는 시간은 길게 (자막을 읽고 결과를 볼 수 있게)
+    # 단계 시작 전 자막만 보임 / 큰 부품 움직임 / 단계 뒤 멈춤 / 체결 부품 하나 / 그 뒤 멈춤 / 결합 / 둘러보기 (초)
+    t_lead, t_step, t_hold, t_fast, t_fast_hold, t_join, t_orbit = (
+        (0.3, 0.5, 0.6, 0.15, 0.02, 1.5, 3.0) if a.fast else (1.0, 1.0, 2.0, 0.3, 0.05, 3.0, 6.0))
 
     with tempfile.TemporaryDirectory() as td:
         print("부품 메시 생성 중...")
@@ -110,13 +127,17 @@ def main():
     pl.set_background("#1e2228", top="#4a5262")
     pl.enable_depth_peeling(12)
     pl.enable_anti_aliasing("ssaa")
-    actors = {}
-    for key, (mesh, rgb, alpha) in parts.items():
-        act = pl.add_mesh(mesh, color=rgb, opacity=alpha, smooth_shading=True,
-                          split_sharp_edges=True, feature_angle=30,      # 평면·모서리 음영 얼룩 방지
-                          specular=0.3, specular_power=20)
-        act.SetVisibility(False)
-        actors[key] = act
+    actors = {}                                       # (unit, name) → [actor, ...]
+    for key, (meshes, rgb, alpha) in parts.items():
+        acts = []
+        for mesh in meshes:
+            act = pl.add_mesh(mesh, color=rgb, opacity=alpha, smooth_shading=True,
+                              split_sharp_edges=True, feature_angle=30,      # 평면·모서리 음영 얼룩 방지
+                              specular=0.3, specular_power=20)
+            act.SetVisibility(False)
+            act.SetOrigin(*mesh.center)               # 나사가 제자리에서 돌도록 회전 중심 = 메시 중심
+            acts.append(act)
+        actors[key] = acts
     caption = pl.add_text("", position="upper_left", font_size=16, color="white", font_file=FONT)
     pl.add_text("HebuIIDXPico — 조립 순서 (1P)", position="lower_right", font_size=10,
                 color="#c8ccd4", font_file=FONT)
@@ -158,22 +179,55 @@ def main():
     assert not missing, f"영상 단계에 빠진 부품: {missing}"
     total = len(steps) + 1
     key_pos = KEY_OFFSET.copy()
-    n_drop, n_hold = int(t_step * fps), int(t_hold * fps)
+    n_lead, n_drop, n_hold = int(t_lead * fps), int(t_step * fps), int(t_hold * fps)
+    n_fast, n_fast_hold = max(int(t_fast * fps), 2), int(t_fast_hold * fps)
 
     def key_actors():
-        return [act for (u, _), act in actors.items() if u == "key"]
+        return [act for (u, _), acts in actors.items() if u == "key" for act in acts]
 
     def drop_in(acts_signs, base):
-        for f in range(n_drop + n_hold):
+        """큰 부품: 한꺼번에 내려온다 (sign −1은 아래에서 올라옴)."""
+        if not acts_signs:
+            return
+        for f in range(n_drop + n_fast_hold):
             z = DROP * (1 - ease(f / n_drop))
             for act, sign in acts_signs:
                 act.SetVisibility(True)
                 act.SetPosition(*(base + [0, 0, sign * z]))
             pl.write_frame()
 
+    def fasten(name, acts, sign, base):
+        """체결 부품: 하나씩 차례로 끼운다. 나사·볼트는 돌면서 들어간다."""
+        spin = any(w in name for w in SPIN_WORDS)
+        for act in acts:
+            act.SetVisibility(True)
+            for f in range(n_fast + n_fast_hold):
+                t = min(f / n_fast, 1.0)
+                act.SetPosition(*(base + [0, 0, sign * DROP_FASTENER * (1 - ease(t))]))
+                if spin:
+                    act.SetOrientation(0, 0, -360.0 * SPIN_TURNS * ease(t))
+                pl.write_frame()
+            act.SetOrientation(0, 0, 0)
+
+    def play(unit, es, base):
+        """단계 안의 부품을 목록 순서대로: 이어진 큰 부품은 함께, 체결 부품은 하나씩."""
+        batch = []
+        for n, sign in es:
+            if is_fastener(n):
+                drop_in(batch, base)
+                batch = []
+                fasten(n, actors[(unit, n)], sign, base)
+            else:
+                batch += [(act, sign) for act in actors[(unit, n)]]
+        drop_in(batch, base)
+        for _ in range(n_hold):
+            pl.write_frame()
+
     for i, (unit, cap, es) in enumerate(steps, 1):
         set_caption(f"{i}/{total}  {cap}")
-        drop_in([(actors[(unit, n)], sign) for n, sign in es], key_pos if unit == "key" else np.zeros(3))
+        for _ in range(n_lead):
+            pl.write_frame()
+        play(unit, es, key_pos if unit == "key" else np.zeros(3))
 
     # 결합: 키 유닛을 들어 올려 옮긴 뒤 턱 위로 내려놓고, 밑에서 손나사 2개를 조인다
     set_caption(f"{total}/{total}  결합: 립을 턱 위에 내려놓고 바닥 손나사 2개 (처음 한 번은 부싱을 다웰핀에 끼운 채 에폭시 맞춤 접착)")
@@ -193,9 +247,7 @@ def main():
         for act in key_actors():
             act.SetPosition(*p)
         pl.write_frame()
-    drop_in([(actors[("key", n)], sign) for n, sign in JOIN_PARTS], np.zeros(3))
-    for _ in range(n_hold):
-        pl.write_frame()
+    play("key", JOIN_PARTS, np.zeros(3))
 
     # 완성 대표 이미지 (영상과 같은 시점, 자막 없이)
     set_caption("")
