@@ -151,7 +151,9 @@ RECESS_FLOOR_GAP = 2.4        # 원반 밑면 − 받침 안 바닥 (원작 10 �
 RECESS_FLOOR_W = 4.0          # 안 바닥 폭: 원반 반지름 +1 → −3 (원작 110 → 107)
 RECESS_CHAMFER = 1.0          # 안 바닥 안쪽 모따기 (원작 107/7.6 → 106/6.6)
 Z_RING = Z_DISC - DISC_PROUD  # 받침 윗면 49.8
-TT_TOP_HOLE = RING_OD + 4.0       # 상판·스킨 받침 구멍 Ø258
+TT_TOP_HOLE_CLR = 0.3             # 상판·스킨 받침 구멍 ↔ 받침 바닥 틈 (반지름). 거의 붙게: 상판이 받침에 기대어 자리 잡는다.
+                                  # 출력된 받침 바닥 외경을 실측해 RING_OD 대신 그 값으로 구멍을 정한다 (§3.9)
+TT_TOP_HOLE = RING_OD + 2 * TT_TOP_HOLE_CLR   # 상판·스킨 받침 구멍 Ø254.6
 SHELF_KEY_W, SHELF_KEY_H = 2.0, 0.8   # 받침 밑면 바깥 위치 잡기 턱 (케이스 윗면 홈에 끼워 원반과 동심)
 SHELF_KEY_CLR = 0.2               # 홈 틈 (반지름), 홈 깊이 = 턱 높이 + 0.2
 # 회전부: 원작 Turntable 2B - Disc/Bearing/Magnet Seat.stl 실측 (원작 좌표 = 원반 밑면 z10 기준 상대값으로 사용)
