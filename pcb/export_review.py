@@ -54,7 +54,7 @@ def fp_pane(i):
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     tabs, panes = [], []
-    for i, (b, title) in enumerate(BOARDS):
+    for b, title in BOARDS:
         sch = next((HERE / b).glob("*.kicad_sch"))
         run("sch", "export", "svg", "--exclude-drawing-sheet", "-o", str(OUT), str(sch))
         run("sch", "export", "pdf", "-o", str(OUT / f"{sch.stem}.pdf"), str(sch))
@@ -67,14 +67,26 @@ def main():
                 html.escape(r["Footprint"].split(":")[-1]),
                 html.escape(r["LCSC"] or ("DNP" if r.get("DNP") else "")))
             for r in rows)
+        i = len(tabs)
         tabs.append(f'<button data-i="{i}"{" class=on" if i == 0 else ""}>{title}</button>')
         panes.append(f'''<section data-i="{i}"{" class=on" if i == 0 else ""}>
   <div class="view"><img src="{svg}" draggable="false"></div>
   <details><summary>부품표 ({len(rows)}줄) · <a href="{sch.stem}.pdf" target="_blank">PDF</a></summary>
   <table><tr><th>Ref</th><th>Value</th><th>Footprint</th><th>LCSC</th></tr>{trs}</table></details>
 </section>''')
+        pcb = sch.with_suffix(".kicad_pcb")
+        if pcb.exists():
+            for side, layers, extra in (("윗면", "F.Cu,F.SilkS,F.Mask,Edge.Cuts", []),
+                                        ("밑면 (아래에서 본 모습)", "B.Cu,B.SilkS,B.Mask,Edge.Cuts", ["--mirror"])):
+                name = f"{pcb.stem}_{'top' if side == '윗면' else 'bottom'}.svg"
+                run("pcb", "export", "svg", "--mode-single", "--layers", layers, "--exclude-drawing-sheet",
+                    "--fit-page-to-board", *extra, "-o", str(OUT / name), str(pcb))
+                i = len(tabs)
+                tabs.append(f'<button data-i="{i}">PCB {title.split()[-2] if " " in title else title} {side.split()[0]}</button>')
+                panes.append(f'<section data-i="{i}"><div class="view pcbv"><img src="{name}" draggable="false"></div>'
+                             f'<details><summary>{title} PCB {side}</summary></details></section>')
     page = f"""<!DOCTYPE html>
-<html lang="ko"><head><meta charset="utf-8"><title>HebuIIDXPico 스키매틱 검토</title>
+<html lang="ko"><head><meta charset="utf-8"><title>HebuIIDXPico 스키매틱·PCB 검토</title>
 <style>
  body{{margin:0;font:14px/1.5 "Malgun Gothic",system-ui,sans-serif;background:#1f2328;color:#e6e6e6}}
  header{{padding:10px 16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#2b3036}}
@@ -87,11 +99,11 @@ def main():
  .view img{{position:absolute;transform-origin:0 0;user-select:none}}
  details{{padding:8px 16px;background:#2b3036}} summary{{cursor:pointer}} a{{color:#8ab4ff}}
  table{{border-collapse:collapse;margin:8px 0;font-size:12px}} td,th{{border:1px solid #444;padding:2px 8px;text-align:left}}
- tr.dnp td{{color:#888}}
+ tr.dnp td{{color:#888}} .pcbv{{background:#10151a}}
  section.fps.on{{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:16px;padding:16px}}
  .fps figure{{margin:0;background:#fff;color:#222;border-radius:6px;padding:12px}} .fps img{{width:100%;height:340px;object-fit:contain}}
 </style></head><body>
-<header><h1>HebuIIDXPico 스키매틱</h1>{''.join(tabs)}<!--FP_TAB-->
+<header><h1>HebuIIDXPico</h1>{''.join(tabs)}<!--FP_TAB-->
 <span class="hint">휠: 확대/축소 · 드래그: 이동 · 더블클릭: 전체 보기</span></header>
 {''.join(panes)}<!--FP_PANE-->
 <script>
@@ -109,7 +121,7 @@ document.querySelectorAll('header button').forEach(b=>b.onclick=()=>{{
  if(views[b.dataset.i])views[b.dataset.i]._fit();}});
 </script></body></html>"""
     index = OUT / "index.html"
-    page = page.replace("<!--FP_TAB-->", fp_tab(len(BOARDS))).replace("<!--FP_PANE-->", fp_pane(len(BOARDS)))
+    page = page.replace("<!--FP_TAB-->", fp_tab(len(tabs))).replace("<!--FP_PANE-->", fp_pane(len(tabs)))
     index.write_text(page, encoding="utf-8")
     print(index)
     if "--open" in sys.argv:

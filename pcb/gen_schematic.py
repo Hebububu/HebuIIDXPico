@@ -202,8 +202,8 @@ def main_board():
 
 
 # ================================================================== 턴테이블 패드 보드
-FP_WIRE4 = "Connector_Wire:SolderWire-0.1sqmm_1x04_P3.6mm_D0.4mm_OD1mm"
-FP_WIRE3 = "Connector_Wire:SolderWire-0.1sqmm_1x03_P3.6mm_D0.4mm_OD1mm"
+FP_WIRE4 = "HebuIIDXPico:WirePads_SMD_1x04_P2.0"
+FP_WIRE3 = "HebuIIDXPico:WirePads_SMD_1x03_P2.0"
 
 
 def tt_pad_board():

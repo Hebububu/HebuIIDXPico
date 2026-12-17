@@ -1506,7 +1506,7 @@
 				(justify left top)
 			)
 		)
-		(property "Footprint" "Connector_Wire:SolderWire-0.1sqmm_1x04_P3.6mm_D0.4mm_OD1mm"
+		(property "Footprint" "HebuIIDXPico:WirePads_SMD_1x04_P2.0"
 			(at 93.98 58.42 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -1648,7 +1648,7 @@
 				(justify left top)
 			)
 		)
-		(property "Footprint" "Connector_Wire:SolderWire-0.1sqmm_1x03_P3.6mm_D0.4mm_OD1mm"
+		(property "Footprint" "HebuIIDXPico:WirePads_SMD_1x03_P2.0"
 			(at 144.78 58.42 0)
 			(effects
 				(font (size 1.27 1.27))

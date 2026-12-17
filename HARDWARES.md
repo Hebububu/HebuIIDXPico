@@ -477,6 +477,14 @@
 - [x] 스키매틱 (2026-12-17): `pcb/gen_schematic.py`가 `pcb/main`, `pcb/tt_pad`, `pcb/tt_sensor` 3개 KiCad 프로젝트를 만든다 (ERC 오류 0, 심볼 라이브러리는 `pcb/build_lib.py`). 부품·LCSC 번호는 §10
 - [x] 사용자 풋프린트 (2026-12-17, `pcb/gen_footprints.py`): `SW_MX_Hotswap_1U`, `SW_MX_Hotswap_2U_Stab`, `Pogo_SMD_D2.0`, `PogoTarget_2x8_P2.54`. 키 LED는 KiCad 기본 `LED_SMD:LED_SK6812MINI-E_..._ReverseMount` (패드 번호가 부품과 같음). 핫스왑·포고·LED는 **PCB 밑면(B.Cu)에 놓는다**
   - 핫스왑 소켓 패드는 JLC(EasyEDA) 풋프린트 기준 (구멍 → 패드 3.55, 2.5 × 2.55). JLC 위치 파일은 소켓 중심 기준이라 CPL 만들 때 `FT Position Offset` / 회전 확인 필요
+- [x] PCB 레이아웃 (2026-12-17): `pcb/gen_layout.py`(배치, 하우징 좌표에서 가져옴) → `pcb/route.py`(Freerouting v2.6.0 CLI 자동 배선 + GND 팬아웃·스티칭 비아). 세 보드 모두 DRC 위반 0, 미연결 0, 회로도 일치
+  - 메인 PCB 외곽 **x 153.7~392.3 × y 45~281.5 (238.6 × 236.5)**, 앞쪽 41mm는 잘라냄 (부품 없음). 하우징 보스·다웰핀 부싱·자석·손나사 자리는 구멍, 가장자리 가까운 것은 홈
+  - 윗면에는 Pico·USB-C(·스위치)만, 나머지 SMD는 모두 밑면 (케이스가 PCB 위 0.5부터 꽉 참). 2층, GND 면 양면
+  - 스위치·스태빌 구멍 위치는 `cad/params.py`에서 계산한 값과 자동 비교 (`verify_main`)
+  - 패드 보드 12 × 32 위(메인 PCB 밑면)는 포고만 (`check_pad_board_zones`). 케이블 납땜 패드는 패드 보드 **윗면 SMD, 턴테이블 쪽 띠**(관통 패드는 밑면 납이 홈 바닥에 닿아 보드가 뜸, 선이 포고 패드 위로 지나가지 않게)
+  - 센서 보드: TMAG5273 중심 = 회전축 (0, YC), JST-SH는 밑면 앞쪽 가장자리 (입이 앞쪽)
+- [ ] **포트 B 포고 배치 (cad)**: `cad/housing.py`의 `JOINT_B = joint_features(2·KEY_XC − JOINT_X)`는 포트 A를 옆으로 옮긴 것이라 포고 순서가 §3.2(180° 회전 복사)와 다르다. PCB는 180° 회전으로 배치했다 (포고 위치 집합은 같아 모델 모양에는 차이 없음, 핀 번호 대응만 다름)
+- [ ] 제작 파일 (Gerber·BOM·CPL): 핫스왑 소켓·포고·LED의 JLC 회전·위치 보정, Pico 3D 모델 경로
 - [ ] **소켓 받침 기둥 ↔ 키 LED 간섭 (cad)**: `SOCKET_POSTS`의 (0, −4.5) 기둥(Ø4, PCB 밑 0.1까지)이 역실장 LED 자리(스위치 중심 기준 LED 창 쪽 5.08, 몸체 3.2 × 2.8, 패드 x ±2.05~3.4)와 겹친다. 예: (±5.5, −4.5) 두 개로 옮기거나 LED 자리를 피해 따낸다. 흡음 폼도 LED 자리 따냄
 - [ ] 포고 핀 BWCD-L3.5W2.0H1.0의 행정(H1.0이 행정인지) 데이터시트 확인 → 3mm 간격에서 압축량 맞춤
 - [ ] SY6280AAC I_LIM = 6800 / R_SET 공식 데이터시트 확인 (6.8kΩ → 약 1A)

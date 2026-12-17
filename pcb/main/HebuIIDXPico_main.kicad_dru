@@ -1,0 +1,7 @@
+(version 1)
+(rule "edge 0.3"
+	(condition "A.Parent.Reference != 'D*'")
+	(constraint edge_clearance (min 0.3)))
+(rule "reverse-mount LED cutout"
+	(condition "A.Parent.Reference == 'D*'")
+	(constraint edge_clearance (min 0.2)))

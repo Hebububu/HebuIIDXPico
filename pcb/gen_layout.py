@@ -1,0 +1,534 @@
+"""PCB 배치 생성 (KiCad 동봉 Python으로 실행: pcbnew API).
+
+위치는 하우징(cad/params.py, cad/housing.py)에서 가져온다. 좌표계:
+  전역(하우징): X 왼쪽→오른쪽, Y 앞(0)→뒤(285), 단위 mm, Y가 위로
+  KiCad: kx = X, ky = 300 - Y (Y 반전)
+
+윗면(F.Cu)에는 Pico, USB-C, MX 스위치(사용자가 꽂음)만 온다: 하우징 케이스가 PCB 위 0.5부터 꽉 차 있다.
+나머지 SMD 부품(핫스왑 소켓, 키 LED, 포고, 수동 부품, IC, 탭트)은 모두 밑면(B.Cu, 소켓 간격 3mm 안).
+
+사용: "%LOCALAPPDATA%\\Programs\\KiCad\\10.0\\bin\\python.exe" pcb/gen_layout.py [main|tt_pad|tt_sensor]
+      → pcb/<board>/<project>.kicad_pcb (배선 없음, GND 면 포함)
+"""
+import json
+import math
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pcbnew
+
+HERE = Path(__file__).parent
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parent / "cad"))
+import params as P                     # noqa: E402  (하우징 치수)
+from sexpr import find, find_all, parse  # noqa: E402
+
+KICAD = Path(os.path.expandvars(r"%LOCALAPPDATA%\Programs\KiCad\10.0"))
+KICAD_CLI = KICAD / "bin" / "kicad-cli.exe"
+STOCK_FP = KICAD / "share" / "kicad" / "footprints"
+OWN_FP = HERE / "lib" / "HebuIIDXPico.pretty"
+
+KY0 = 300.0
+
+
+def kxy(x, y):
+    return pcbnew.VECTOR2I(pcbnew.FromMM(x), pcbnew.FromMM(KY0 - y))
+
+
+def mm(v):
+    return pcbnew.ToMM(v)
+
+
+# ------------------------------------------------------------------ 하우징에서 가져오는 위치
+YC = P.YC
+KEY_XC = (P.KEY_X0 + P.KEY_X1) / 2                       # 273, 키 유닛 중심 (포트 B = 포트 A를 여기서 180°)
+
+
+def rot180(x, y):
+    return 2 * KEY_XC - x, 2 * YC - y
+
+
+def sw_xy(x, y, dx, dy):
+    a = math.radians(P.SWITCH_ROT)
+    return x + dx * math.cos(a) - dy * math.sin(a), y + dx * math.sin(a) + dy * math.cos(a)
+
+
+def joint(x):
+    return dict(pins=[(x, YC - P.PIN_DY), (x, YC + P.PIN_DY)],
+                magnets=[(x, YC - P.MAGNET_DY), (x, YC + P.MAGNET_DY)],
+                thumbs=[(x, YC - P.THUMB_DY), (x, YC + P.THUMB_DY)])
+
+
+KEY_BASE_SCREWS = [(183.0, 40.0), (183.0, YC), (183.0, P.DEPTH - 40), (363.0, 40.0), (363.0, YC),
+                   (363.0, P.DEPTH - 40), (230.0, 20.0), (320.0, 20.0), (230.0, 190.0), (320.0, 190.0),
+                   (215.0, 270.0)]                         # cad/housing.py KEY_BASE_SCREWS
+KEY_PCB_SCREWS = [(P.PANEL_X0 + px, P.MAIN_KEYS[0][1]) for px in P.BLACK_PX] + \
+                 [(P.PANEL_X0 + px, P.AUX_KEYS[0][1]) for px in P.BLACK_PX]
+
+
+def corner_points(x0, x1, inset=P.TOP_SCREW_INSET):
+    return [(x0 + inset, inset), (x1 - inset, inset), (x0 + inset, P.DEPTH - inset), (x1 - inset, P.DEPTH - inset)]
+
+
+# 메인 PCB 외곽 (A안: 앞쪽 Y 45까지 자름)
+MAIN_X0, MAIN_X1 = P.KEY_XA + P.WALL + 0.5, P.KEY_XB - P.WALL - 0.5
+MAIN_Y0, MAIN_Y1 = 45.0, P.DEPTH - P.WALL - 0.5
+
+
+# ------------------------------------------------------------------ 넷리스트
+def netlist(sch):
+    out = sch.with_suffix(".net")
+    subprocess.run([str(KICAD_CLI), "sch", "export", "netlist", "--format", "kicadsexpr", "-o", str(out), str(sch)],
+                   check=True, capture_output=True)
+    d = parse(out.read_text(encoding="utf-8"))
+    out.unlink()
+    comps = {}
+    for c in find_all(find(d, "components"), "comp"):
+        ref = find(c, "ref")[1]
+        fields = {}
+        f = find(c, "fields")
+        if f:
+            for x in find_all(f, "field"):
+                fields[find(x, "name")[1]] = x[2] if len(x) > 2 else ""
+        props = {find(p, "name")[1]: (find(p, "value") or [None, ""])[1] for p in find_all(c, "property")}
+        comps[ref] = dict(value=find(c, "value")[1], footprint=find(c, "footprint")[1],
+                          uuid=find(c, "tstamps")[1], fields=fields,
+                          dnp="dnp" in props, exclude_bom="exclude_from_bom" in props)
+    nets = {}
+    for n in find_all(find(d, "nets"), "net"):
+        name = find(n, "name")[1]
+        for node in find_all(n, "node"):
+            nets[(find(node, "ref")[1], find(node, "pin")[1])] = name
+    return comps, nets
+
+
+def load_fp(fpid):
+    lib, name = fpid.split(":")
+    path = OWN_FP if lib == "HebuIIDXPico" else STOCK_FP / f"{lib}.pretty"
+    fp = pcbnew.FootprintLoad(str(path), name)
+    if fp is None:
+        raise SystemExit(f"풋프린트 없음: {fpid}")
+    fp.SetFPID(pcbnew.LIB_ID(lib, name))
+    return fp
+
+
+# ------------------------------------------------------------------ 보드 만들기
+class Builder:
+    def __init__(self, sch):
+        self.board = pcbnew.BOARD()
+        self.comps, self.pin_nets = netlist(sch)
+        self.nets = {}
+        for name in sorted(set(self.pin_nets.values())):
+            ni = pcbnew.NETINFO_ITEM(self.board, name)
+            self.board.Add(ni)
+            self.nets[name] = ni
+        self.fps = {}
+        self.placed = set()
+        self.pad_board_zones = []
+
+    def place(self, ref, x, y, rot=0.0, back=False):
+        c = self.comps[ref]
+        fp = load_fp(c["footprint"])
+        fp.SetReference(ref)
+        fp.SetValue(c["value"])
+        for k, v in c["fields"].items():
+            if k not in ("Footprint", "Value", "Reference"):
+                fp.SetField(k, v)
+        if "Description" not in c["fields"]:
+            fp.SetField("Description", "")
+        fp.SetPath(pcbnew.KIID_PATH(f"/{c['uuid']}"))
+        fp.SetDNP(c["dnp"])
+        fp.SetExcludedFromBOM(c["exclude_bom"])
+        self.board.Add(fp)
+        if back:
+            fp.SetLayerAndFlip(pcbnew.B_Cu)
+        fp.SetPosition(kxy(x, y))
+        fp.SetOrientationDegrees(rot)
+        for pad in fp.Pads():
+            net = self.pin_nets.get((ref, pad.GetNumber()))
+            if net:
+                pad.SetNet(self.nets[net])
+        self.fps[ref] = fp
+        self.placed.add(ref)
+        return fp
+
+    def pad_xy(self, ref, num=None, npth_index=None):
+        """패드의 전역 좌표 (검증용)."""
+        fp = self.fps[ref]
+        pads = [p for p in fp.Pads() if (num is None or p.GetNumber() == num)]
+        p = pads[npth_index or 0]
+        v = p.GetPosition()
+        return round(mm(v.x), 3), round(KY0 - mm(v.y), 3)
+
+    # ---- 외곽·구멍
+    def outline(self, x0, y0, x1, y1, holes=(), notch_margin=2.5, r=1.0):
+        """사각 외곽 − 하우징 보스 자리. 가장자리에 가까운 원은 바깥까지 터서 홈으로."""
+        poly = pcbnew.SHAPE_POLY_SET()
+        poly.NewOutline()
+        for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)):
+            poly.Append(kxy(x, y))
+        inner = []
+        cut = pcbnew.SHAPE_POLY_SET()
+        for (x, y, d) in holes:
+            rr = d / 2
+            dist = min(x - rr - x0, x1 - x - rr, y - rr - y0, y1 - y - rr)
+            if dist >= notch_margin:
+                inner.append((x, y, d))
+                continue
+            if x + rr < x0 or x - rr > x1 or y + rr < y0 or y - rr > y1:
+                continue
+            # 원 + 가장 가까운 가장자리까지 띠
+            c = pcbnew.SHAPE_POLY_SET()
+            c.NewOutline()
+            for i in range(72):
+                a = 2 * math.pi * i / 72
+                c.Append(kxy(x + rr * math.cos(a), y + rr * math.sin(a)))
+            cut.BooleanAdd(c)
+            side = min((x - x0, "L"), (x1 - x, "R"), (y - y0, "B"), (y1 - y, "T"))[1]
+            bx = {"L": (x0 - 1, x), "R": (x, x1 + 1), "B": (x - rr, x + rr), "T": (x - rr, x + rr)}[side]
+            by = {"L": (y - rr, y + rr), "R": (y - rr, y + rr), "B": (y0 - 1, y), "T": (y, y1 + 1)}[side]
+            s = pcbnew.SHAPE_POLY_SET()
+            s.NewOutline()
+            for px, py in ((bx[0], by[0]), (bx[1], by[0]), (bx[1], by[1]), (bx[0], by[1])):
+                s.Append(kxy(px, py))
+            cut.BooleanAdd(s)
+        poly.BooleanSubtract(cut)
+        poly.Fracture()
+        poly.Unfracture()
+        ol = poly.Outline(0)
+        pts = [ol.CPoint(i) for i in range(ol.PointCount())]
+        for a, b in zip(pts, pts[1:] + pts[:1]):
+            seg = pcbnew.PCB_SHAPE(self.board, pcbnew.SHAPE_T_SEGMENT)
+            seg.SetStart(a)
+            seg.SetEnd(b)
+            seg.SetLayer(pcbnew.Edge_Cuts)
+            seg.SetWidth(pcbnew.FromMM(0.1))
+            self.board.Add(seg)
+        for x, y, d in inner:
+            c = pcbnew.PCB_SHAPE(self.board, pcbnew.SHAPE_T_CIRCLE)
+            c.SetCenter(kxy(x, y))
+            c.SetEnd(kxy(x + d / 2, y))
+            c.SetLayer(pcbnew.Edge_Cuts)
+            c.SetWidth(pcbnew.FromMM(0.1))
+            self.board.Add(c)
+        self.outline_poly = poly
+
+    def solid_gnd_pads(self):
+        """작은 보드: GND 패드를 면에 통째로 연결 (열 스포크가 1개만 남는 곳이 생김)."""
+        for fp in self.fps.values():
+            for pad in fp.Pads():
+                if pad.GetNetname() == "GND":
+                    pad.SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_FULL)
+
+    def gnd_zones(self, layers=(pcbnew.F_Cu, pcbnew.B_Cu)):
+        for layer in layers:
+            z = pcbnew.ZONE(self.board)
+            z.SetLayer(layer)
+            z.SetNet(self.nets["GND"])
+            z.SetIsRuleArea(False)
+            ol = self.outline_poly.Outline(0)
+            z.Outline().NewOutline()
+            for i in range(ol.PointCount()):
+                z.Outline().Append(ol.CPoint(i))
+            z.SetLocalClearance(pcbnew.FromMM(0.3))
+            z.SetMinThickness(pcbnew.FromMM(0.25))
+            z.SetPadConnection(pcbnew.ZONE_CONNECTION_THERMAL)
+            z.SetThermalReliefGap(pcbnew.FromMM(0.3))
+            z.SetThermalReliefSpokeWidth(pcbnew.FromMM(0.4))
+            z.SetIslandRemovalMode(pcbnew.ISLAND_REMOVAL_MODE_ALWAYS)
+            self.board.Add(z)
+
+    def keepout(self, x0, y0, x1, y1, layer, name, tracks=False, footprints=True):
+        z = pcbnew.ZONE(self.board)
+        z.SetIsRuleArea(True)
+        z.SetLayer(layer)
+        z.SetZoneName(name)
+        z.SetDoNotAllowFootprints(footprints)
+        z.SetDoNotAllowTracks(tracks)
+        z.SetDoNotAllowVias(tracks)
+        z.SetDoNotAllowPads(False)
+        z.SetDoNotAllowZoneFills(False)
+        z.Outline().NewOutline()
+        for px, py in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)):
+            z.Outline().Append(kxy(px, py))
+        self.board.Add(z)
+
+    def rect_marker(self, x0, y0, x1, y1, layer):
+        r = pcbnew.PCB_SHAPE(self.board, pcbnew.SHAPE_T_RECT)
+        r.SetStart(kxy(x0, y1))
+        r.SetEnd(kxy(x1, y0))
+        r.SetLayer(layer)
+        r.SetWidth(pcbnew.FromMM(0.15))
+        self.board.Add(r)
+
+    def check_pad_board_zones(self):
+        bad = []
+        for ref, fp in self.fps.items():
+            if not fp.IsFlipped() or ref.startswith("J1") or ref.startswith("J2"):
+                continue
+            bb = fp.GetCourtyard(pcbnew.B_CrtYd).BBox()
+            x0, x1 = mm(bb.GetX()), mm(bb.GetRight())
+            y0, y1 = KY0 - mm(bb.GetBottom()), KY0 - mm(bb.GetY())
+            for zx0, zy0, zx1, zy1 in self.pad_board_zones:
+                if x0 < zx1 and x1 > zx0 and y0 < zy1 and y1 > zy0:
+                    bad.append(ref)
+        if bad:
+            raise SystemExit(f"패드 보드 위에 밑면 부품: {bad}")
+
+    def text(self, s, x, y, layer=pcbnew.F_SilkS, size=1.5, mirror=False):
+        t = pcbnew.PCB_TEXT(self.board)
+        t.SetText(s)
+        t.SetPosition(kxy(x, y))
+        t.SetLayer(layer)
+        t.SetTextSize(pcbnew.VECTOR2I(pcbnew.FromMM(size), pcbnew.FromMM(size)))
+        t.SetTextThickness(pcbnew.FromMM(size * 0.15))
+        t.SetMirrored(mirror)
+        self.board.Add(t)
+
+    def finish(self, path, title):
+        missing = set(self.comps) - self.placed
+        if missing:
+            raise SystemExit(f"배치 안 된 부품: {sorted(missing)}")
+        ds = self.board.GetDesignSettings()
+        ds.m_CopperEdgeClearance = pcbnew.FromMM(0.3)
+        tb = self.board.GetTitleBlock()
+        tb.SetTitle(title)
+        tb.SetCompany("HebuIIDXPico (based on iidx_pico by whowechina, CC BY-NC)")
+        tb.SetDate("2026-12-17")
+        self.board.SetFileName(str(path))
+        pcbnew.SaveBoard(str(path), self.board)
+
+
+# ------------------------------------------------------------------ 메인 PCB
+# 포트 A 회로 배치 (전역 좌표, 밑면). 포트 B는 이것을 키 유닛 중심 기준 180° 돌린 자리.
+# 패드 보드(12×32, 턱 홈) 위는 포고 외 부품 금지 → x 155.5~169.5, y 125.5~159.5
+PORT_A = {   # ref: (x, y, rot)
+    "U13": (173.6, 142.5, 0),     # ESD SRV05-4: 포고 바로 옆
+    "R12": (177.8, 145.4, 0), "R13": (177.8, 139.6, 0),               # I2C 직렬 47Ω
+    "U10": (176.0, 131.0, 90), "C20": (180.0, 128.5, 0), "R14": (176.0, 126.0, 0),   # TT LED 버퍼, 33Ω
+    "U12": (175.5, 154.5, 270), "C23": (180.5, 158.0, 90), "R18": (180.5, 152.0, 0),  # 부하 스위치
+    "R15": (191.0, 150.0, 0), "R16": (191.0, 153.0, 0), "R17": (191.0, 156.0, 0),     # DET
+    "C21": (191.0, 159.0, 0), "U11": (196.0, 157.0, 0), "C22": (196.0, 161.0, 0),
+    "R10": (191.0, 136.0, 0), "R11": (191.0, 133.0, 0),               # I2C 풀업 4.7k
+}
+
+
+def port_b_ref(ref):
+    """포트 A 부품 번호 → 포트 B (gen_schematic.py: R·C +20, U +10)."""
+    return ref[0] + str(int(ref[1:]) + {"R": 20, "C": 20, "U": 10}[ref[0]])
+
+
+def main_board():
+    sch = HERE / "main" / "HebuIIDXPico_main.kicad_sch"
+    b = Builder(sch)
+
+    # ---- 외곽·하우징 구멍
+    holes = []
+    for x, y in KEY_BASE_SCREWS:
+        holes.append((x, y, P.BASE_BOSS_D + 0.6))
+    for x, y in corner_points(P.KEY_XA, P.KEY_XB):
+        holes.append((x, y, P.CORNER_BOSS_D + 0.6))
+    for jx in (P.JOINT_X, 2 * KEY_XC - P.JOINT_X):
+        j = joint(jx)
+        holes += [(x, y, 10.6) for x, y in j["thumbs"]]
+        holes += [(x, y, P.PIN_BOSS_D + 0.6) for x, y in j["pins"]]
+        holes += [(x, y, P.MAGNET_D + 3.6) for x, y in j["magnets"]]
+    b.outline(MAIN_X0, MAIN_Y0, MAIN_X1, MAIN_Y1, holes)
+
+    # ---- 키: 소켓(밑면) + LED(밑면) + LED 커패시터
+    keys = P.MAIN_KEYS + P.AUX_KEYS
+    for i, (x, y) in enumerate(keys):
+        # 밑면 풋프린트는 KiCad 회전 방향이 반대로 보여 +180 (verify_main이 하우징 구멍과 비교)
+        b.place(f"SW{i + 1}", x, y, rot=P.SWITCH_ROT + 180, back=True)
+        lx, ly = sw_xy(x, y, 0.0, -5.08)                  # MX LED 창 (스위치 좌표 Y 위 기준 -5.08)
+        b.place(f"D{i + 1}", lx, ly, rot=P.SWITCH_ROT, back=True)
+        b.place(f"C{5 + i}", lx, ly - 5.4, rot=0, back=True)
+
+    # ---- MCU / USB (윗면), 탭트(밑면)
+    px, py = P.PICO_XY
+    b.place("U1", px, py, rot=90)                         # Pico: USB 끝(TP2/TP3)이 왼쪽(USB-C 쪽)
+    b.place("J1", P.USB_X, P.DEPTH - P.WALL, rot=180)     # USB-C 입이 뒤쪽 벽으로
+    b.place("R1", P.USB_X - 5.0, 271.0, rot=90, back=True)
+    b.place("R2", P.USB_X + 5.0, 271.0, rot=90, back=True)
+    b.place("C1", P.USB_X + 10.0, 273.0, rot=90, back=True)
+    b.place("C2", P.USB_X + 13.5, 273.0, rot=90, back=True)
+    b.place("C3", 300.0, 258.0, rot=0, back=True)
+    tact_ref = {"BOOTSEL": "SW14", "GPIO1": "SW12", "GPIO0": "SW13"}
+    for name, x, y in P.TACTS:
+        b.place(tact_ref[name], x, y, rot=0, back=True)
+    # 키 LED 버퍼: Pico GPIO13 근처
+    b.place("U2", 309.0, 252.0, rot=0, back=True)
+    b.place("C4", 309.0, 248.0, rot=0, back=True)
+    b.place("R3", 304.0, 252.0, rot=90, back=True)
+
+    # ---- 포트 A / B
+    for ref, (x, y, r) in PORT_A.items():
+        b.place(ref, x, y, rot=r, back=True)
+        bx, by = rot180(x, y)
+        b.place(port_b_ref(ref), bx, by, rot=r + 180, back=True)
+    for c in range(8):
+        for r in range(2):
+            n = c * 2 + r + 1
+            x, y = P.JOINT_X + (r - 0.5) * P.POGO_PITCH, YC + (c - 3.5) * P.POGO_PITCH
+            b.place(f"J{100 + n}", x, y, back=True)
+            bx, by = rot180(x, y)
+            b.place(f"J{200 + n}", bx, by, back=True)
+    for ref, fp in b.fps.items():                  # 포고 패드는 면에 통째로 연결 (전류, 촘촘한 배열에서 열 스포크 부족)
+        if ref[:2] in ("J1", "J2") and len(ref) == 4:
+            for pad in fp.Pads():
+                pad.SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_FULL)
+
+    # ---- ③ PCB 볼트 구멍
+    for i, (x, y) in enumerate(KEY_PCB_SCREWS):
+        b.place(f"H{i + 1}", x, y)
+
+    # ---- 패드 보드(12×32, 턱 홈) 위: 밑면에는 포고만 (M2 머리·케이블 납땜이 올라옴). 도면에 표시 + 검사
+    for jx in (P.JOINT_X, 2 * KEY_XC - P.JOINT_X):
+        w, d = P.PAD_BOARD[0] / 2 + 1, P.PAD_BOARD[1] / 2 + 1
+        b.rect_marker(jx - w, YC - d, jx + w, YC + d, pcbnew.B_Fab)
+        b.pad_board_zones.append((jx - w, YC - d, jx + w, YC + d))
+    b.fps["J1"].SetLocalClearance(pcbnew.FromMM(0.15))   # USB-C 풋프린트 자체 패드 간격 0.175
+    for pad in b.fps["J1"].Pads():                          # USB-C 쉘: 면에 통째로 (기구 접지, 열 스포크 부족)
+        if pad.GetNumber() == "13":
+            pad.SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_FULL)
+
+    b.text("HebuIIDXPico", 340.0, 225.0, pcbnew.F_SilkS, 3.0)
+    b.text("based on iidx_pico by whowechina  CC BY-NC", 340.0, 219.0, pcbnew.F_SilkS, 1.2)
+    b.text("HebuIIDXPico key unit", 290.0, 100.0, pcbnew.B_SilkS, 2.5, mirror=True)
+    import copper
+    done, fail = copper.gnd_fanout(b.board, avoid_fps=("U1", "J1"))
+    print(f"GND 팬아웃 비아: {done} (실패 {fail})")
+    b.gnd_zones()
+    verify_main(b)
+    b.check_pad_board_zones()
+    out = HERE / "main" / "HebuIIDXPico_main.kicad_pcb"
+    b.finish(out, "HebuIIDXPico 키 유닛 메인 PCB")
+    return out
+
+
+# ------------------------------------------------------------------ 턴테이블 패드 보드 (12 × 32, 턱 홈)
+def tt_pad_board():
+    """포고 대상 패드 2×8 + 케이블 납땜 패드(윗면, 턴테이블 쪽 = 왼쪽) + M2 ×2. 부품 없음.
+    케이블은 턱 윗면 홈으로 턴테이블 쪽(-X)에서 들어온다. 포고 패드 위로 선이 지나가지 않게 왼쪽 띠에 납땜."""
+    b = Builder(HERE / "tt_pad" / "HebuIIDXPico_tt_pad.kicad_sch")
+    x, y = P.JOINT_X, YC
+    w, d = P.PAD_BOARD[0], P.PAD_BOARD[1]
+    b.outline(x - w / 2, y - d / 2, x + w / 2, y + d / 2)
+    b.place("J1", x, y)
+    b.place("J2", x - 4.45, y + 4.0)              # 센서 4선 (1번 = +5V_TT가 아래쪽)
+    b.place("J3", x - 4.45, y - 4.0)              # LED 3선
+    b.place("H1", x, y - P.PAD_SCREW_DY)
+    b.place("H2", x, y + P.PAD_SCREW_DY)
+    b.text("TT PAD", x + 3.9, y + 12.0, pcbnew.F_SilkS, 0.8)
+    b.text("HebuIIDXPico TT pad (hard gold)", x, y - 6.0, pcbnew.B_SilkS, 0.8, mirror=True)
+    b.solid_gnd_pads()
+    b.gnd_zones()
+    out = HERE / "tt_pad" / "HebuIIDXPico_tt_pad.kicad_pcb"
+    b.finish(out, "HebuIIDXPico 턴테이블 패드 보드")
+    return out
+
+
+# ------------------------------------------------------------------ 턴테이블 센서 보드 (23 × 23, 받침 기둥 선반)
+def tt_sensor_board():
+    """윗면: TMAG5273 (중심 = 회전축) + 100nF. 밑면: LDO, 47µF ×2, 1µF ×2, JST-SH 4핀 (입이 앞쪽 가장자리)."""
+    b = Builder(HERE / "tt_sensor" / "HebuIIDXPico_tt_sensor.kicad_sch")
+    x, y = 0.0, YC
+    h = P.SENSOR_BOARD[0] / 2
+    b.outline(x - h, y - h, x + h, y + h)
+    b.place("U1", x, y)
+    b.place("C1", x + 3.5, y, rot=90)
+    b.place("J1", x, y - h + 3.2, back=True)
+    b.place("U2", x - 6.0, y + 3.0, rot=90, back=True)
+    b.place("C4", x - 6.0, y - 1.0, back=True)     # LDO 입력 1µF
+    b.place("C5", x - 6.0, y + 7.0, back=True)     # LDO 출력 1µF
+    b.place("C2", x + 5.0, y + 2.5, back=True)     # 47µF
+    b.place("C3", x + 5.0, y + 6.5, back=True)
+    b.text("TT SENSOR", x, y + h - 2.5, pcbnew.F_SilkS, 1.0)
+    b.text("HebuIIDXPico", x, y + h - 2.5, pcbnew.B_SilkS, 1.0, mirror=True)
+    b.solid_gnd_pads()
+    b.gnd_zones()
+    out = HERE / "tt_sensor" / "HebuIIDXPico_tt_sensor.kicad_pcb"
+    b.finish(out, "HebuIIDXPico 턴테이블 센서 보드")
+    return out
+
+
+def verify_main(b):
+    """하우징 모델과 구멍 위치 비교 (스위치 핀·스태빌·포고)."""
+    errs = []
+    for i, (x, y) in enumerate(P.MAIN_KEYS + P.AUX_KEYS):
+        fp = b.fps[f"SW{i + 1}"]
+        holes = sorted((round(mm(p.GetPosition().x), 2), round(KY0 - mm(p.GetPosition().y), 2), round(mm(p.GetDrillSize().x), 2))
+                       for p in fp.Pads() if p.GetAttribute() == pcbnew.PAD_ATTRIB_NPTH)
+        want = [(x, y, P.MX_CENTER_POST)]
+        want += [(*sw_xy(x, y, dx, dy), P.MX_PEG_HOLE) for dx, dy in P.MX_PEGS]
+        want += [(*sw_xy(x, y, dx, dy), P.MX_PIN_HOLE) for dx, dy in P.MX_PINS]
+        if i < 7:
+            want += [(x + off, y + s * P.STAB_DY, d) for s in (-1, 1) for off, d in (P.STAB_HOLE_A, P.STAB_HOLE_B)]
+        want = sorted((round(a, 2), round(c, 2), round(d, 2)) for a, c, d in want)
+        if holes != want:
+            errs.append(f"SW{i + 1}: {holes} != {want}")
+    if errs:
+        raise SystemExit("하우징과 구멍 위치가 다름:\n" + "\n".join(errs))
+    print("검증: 스위치·스태빌 구멍 = 하우징 모델")
+
+
+def write_project_rules(pro, power_nets):
+    """넷 클래스: 전원 0.8mm, GND 0.5mm, 기본 0.25mm."""
+    data = json.loads(pro.read_text(encoding="utf-8")) if pro.exists() else {}
+    data.setdefault("meta", {"filename": pro.name, "version": 3})
+    data["net_settings"] = {
+        "classes": [
+            {"name": "Default", "clearance": 0.2, "track_width": 0.25, "via_diameter": 0.6, "via_drill": 0.3,
+             "microvia_diameter": 0.3, "microvia_drill": 0.1, "diff_pair_width": 0.2, "diff_pair_gap": 0.25,
+             "diff_pair_via_gap": 0.25, "wire_width": 6, "bus_width": 12, "line_style": 0, "pcb_color": "rgba(0, 0, 0, 0.000)",
+             "schematic_color": "rgba(0, 0, 0, 0.000)", "priority": 2147483647},
+            {"name": "Power", "clearance": 0.25, "track_width": 0.8, "via_diameter": 0.8, "via_drill": 0.4,
+             "microvia_diameter": 0.3, "microvia_drill": 0.1, "diff_pair_width": 0.2, "diff_pair_gap": 0.25,
+             "diff_pair_via_gap": 0.25, "wire_width": 6, "bus_width": 12, "line_style": 0, "pcb_color": "rgba(0, 0, 0, 0.000)",
+             "schematic_color": "rgba(0, 0, 0, 0.000)", "priority": 0},
+            {"name": "GND", "clearance": 0.2, "track_width": 0.5, "via_diameter": 0.8, "via_drill": 0.4,
+             "microvia_diameter": 0.3, "microvia_drill": 0.1, "diff_pair_width": 0.2, "diff_pair_gap": 0.25,
+             "diff_pair_via_gap": 0.25, "wire_width": 6, "bus_width": 12, "line_style": 0, "pcb_color": "rgba(0, 0, 0, 0.000)",
+             "schematic_color": "rgba(0, 0, 0, 0.000)", "priority": 1},
+        ],
+        "meta": {"version": 4},
+        "netclass_assignments": None,
+        "netclass_patterns": [{"netclass": "Power", "pattern": n} for n in power_nets] +
+                             [{"netclass": "GND", "pattern": "GND"}],
+    }
+    data.setdefault("board", {})["design_settings"] = {
+        "rules": {"min_copper_edge_clearance": 0.2, "min_clearance": 0.15, "min_track_width": 0.15,
+                  "min_via_diameter": 0.5, "min_through_hole_diameter": 0.3, "min_hole_clearance": 0.25,
+                  "min_hole_to_hole": 0.25, "min_silk_clearance": 0.0, "min_text_height": 0.6,
+                  "min_text_thickness": 0.1, "solder_mask_to_copper_clearance": 0.0},
+        "rule_severities": {"silk_overlap": "ignore", "silk_over_copper": "ignore", "silk_edge_clearance": "ignore"},
+        "defaults": {"copper_line_width": 0.2, "copper_text_size_h": 1.5, "copper_text_size_v": 1.5,
+                     "copper_text_thickness": 0.3, "silk_line_width": 0.12, "silk_text_size_h": 1.0,
+                     "silk_text_size_v": 1.0, "silk_text_thickness": 0.15, "board_outline_line_width": 0.1,
+                     "fab_line_width": 0.1, "fab_text_size_h": 1.0, "fab_text_size_v": 1.0,
+                     "fab_text_thickness": 0.15, "other_line_width": 0.1, "courtyard_line_width": 0.05,
+                     "pads": {"drill": 0.8, "height": 1.6, "width": 1.6}, "zones": {"min_clearance": 0.3}},
+    }
+    pro.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    # 판 가장자리 0.3 (역실장 LED만 0.2: KiCad 기본 풋프린트의 패드가 자기 구멍에서 0.25)
+    pro.with_suffix(".kicad_dru").write_text(
+        '(version 1)\n'
+        '(rule "edge 0.3"\n\t(condition "A.Parent.Reference != \'D*\'")\n\t(constraint edge_clearance (min 0.3)))\n'
+        '(rule "reverse-mount LED cutout"\n\t(condition "A.Parent.Reference == \'D*\'")\n'
+        '\t(constraint edge_clearance (min 0.2)))\n', encoding="utf-8")
+
+
+if __name__ == "__main__":
+    which = sys.argv[1] if len(sys.argv) > 1 else "main"
+    if which == "main":
+        out = main_board()
+        write_project_rules(out.with_suffix(".kicad_pro"), ["+5V", "+5V_TT_A", "+5V_TT_B", "/+5V_TT_A", "/+5V_TT_B"])
+    elif which == "tt_pad":
+        out = tt_pad_board()
+        write_project_rules(out.with_suffix(".kicad_pro"), ["/+5V_TT"])
+    elif which == "tt_sensor":
+        out = tt_sensor_board()
+        write_project_rules(out.with_suffix(".kicad_pro"), ["/+5V_TT", "+3V3"])
+    print(out)

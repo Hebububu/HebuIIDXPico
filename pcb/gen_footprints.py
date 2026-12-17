@@ -144,8 +144,8 @@ def mx_hotswap(name, stab):
 def pogo():
     k = "pogo"
     items = [smd("1", (0, 0), (2.2, 2.2), "circle", key=k),
-             circle((0, 0), 1.0, "F.Fab", 0.1, k), circle((0, 0), 1.35, "F.SilkS", 0.12, k),
-             circle((0, 0), 1.5, "F.CrtYd", 0.05, k)]
+             circle((0, 0), 1.0, "F.Fab", 0.1, k),
+             circle((0, 0), 1.2, "F.CrtYd", 0.05, k)]       # 2.54 간격으로 2×8 배열이 되게 (몸체 Ø2.0)
     footprint("Pogo_SMD_D2.0", "SMD spring pogo pin, body D2.0, pad D2.2 (BWCD-L3.5W2.0H1.0, place on B.Cu)",
               "pogo pin spring", items, ref_xy=(0, -2.3), val_xy=(0, 2.3))
 
@@ -158,8 +158,8 @@ def pogo_target():
             n = (c - 1) * 2 + r
             xy = (round((r - 1.5) * 2.54, 4), round(-(c - 4.5) * 2.54, 4))
             items.append(smd(str(n), xy, (2.0, 2.0), "circle", paste=False, key=k))
-    x0, x1, y0, y1 = -2.54 - 0.5, 2.54 + 0.5, -4 * 2.54 - 0.5, 4 * 2.54 + 0.5
-    items.append(rect((x0 - 0.25, y0 - 0.25), (x1 + 0.25, y1 + 0.25), "F.CrtYd", 0.05, k))
+    x0, x1, y0, y1 = -1.27 - 1.25, 1.27 + 1.25, -3.5 * 2.54 - 1.25, 3.5 * 2.54 + 1.25   # 패드 바깥 + 0.25
+    items.append(rect((x0, y0), (x1, y1), "F.CrtYd", 0.05, k))
     items.append(rect((x0, y0), (x1, y1), "F.Fab", 0.1, k))
     # 1번 패드 표시 (열 1 = +Y 끝), 열 번호
     items.append(line((x0 - 0.4, 3.5 * 2.54 - 0.8), (x0 - 0.4, 3.5 * 2.54 + 0.8), "F.SilkS", 0.15, k))
@@ -170,9 +170,26 @@ def pogo_target():
               "pogo target pad", items, ref_xy=(0, -12), val_xy=(0, 12))
 
 
+def wire_pads(n):
+    """케이블 직접 납땜용 SMD 패드 (윗면). 관통 패드는 밑면 납이 홈 바닥에 닿아 보드가 뜨므로 쓰지 않는다."""
+    name = f"WirePads_SMD_1x{n:02d}_P2.0"
+    k = name
+    items = []
+    for i in range(n):
+        y = round((i - (n - 1) / 2) * 2.0, 3)
+        items.append(smd(str(i + 1), (0, y), (2.0, 1.3), "roundrect", paste=True, key=k))
+    h = (n - 1) * 1.0 + 0.9
+    items.append(rect((-1.25, -h - 0.25), (1.25, h + 0.25), "F.CrtYd", 0.05, k))
+    items.append(line((0.0, -h - 0.5), (0.8, -h - 0.5), "F.SilkS", 0.15, k))     # 1번 표시
+    footprint(name, f"Solder pads for {n} wires (SMD, top side), pitch 2.0", "wire solder pad", items,
+              ref_xy=(0, -h - 1.2), val_xy=(0, h + 1.2))
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     mx_hotswap("SW_MX_Hotswap_1U", stab=False)
     mx_hotswap("SW_MX_Hotswap_2U_Stab", stab=True)
     pogo()
     pogo_target()
+    wire_pads(4)
+    wire_pads(3)
