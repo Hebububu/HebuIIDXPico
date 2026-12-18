@@ -15,3 +15,6 @@ desktop.ini
 *.kicad_prl
 fp-info-cache
 pcb/**/production/
+
+# 도구 세션 상태
+.context/

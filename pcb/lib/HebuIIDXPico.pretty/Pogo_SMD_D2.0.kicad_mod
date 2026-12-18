@@ -62,5 +62,10 @@
 		(layer "F.CrtYd")
 		(uuid "7888ef17-5281-5f67-a4bd-e45c68fcdff8")
 	)
+	(model "${KIPRJMOD}/../lib/HebuIIDXPico.3dshapes/Pogo_SMD_D2.0.step"
+		(offset (xyz 0 0 0))
+		(scale (xyz 1 1 1))
+		(rotate (xyz 0 0 0))
+	)
 	(embedded_fonts no)
 )

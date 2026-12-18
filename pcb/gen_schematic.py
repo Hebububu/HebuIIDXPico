@@ -100,12 +100,17 @@ def main_board():
 
     # ---- 키 소켓 (스위치는 사용자가 꽂음: BOM에는 소켓만)
     keys = []
+    # 풋프린트 원점 = MX 스위치 중심, JLC CPL은 소켓 몸통 중심 (gen_footprints SOCKET_BODY 가운데).
+    # Fabrication Toolkit 오프셋 (밑면·회전 270에서 CPL에 (−3.95, −0.75)로 들어감, 2026-12-18 Codex 지적)
+    sock = {"FT Position Offset": "0.75,3.95"}
     for i in range(7):
         keys.append(Part(f"SW{i + 1}", "Switch:SW_Push", f"KEY{i + 1} MX hotswap",
-                         "HebuIIDXPico:SW_MX_Hotswap_2U_Stab", {"1": f"KEY{i + 1}", "2": "GND"}, LCSC["socket"]))
+                         "HebuIIDXPico:SW_MX_Hotswap_2U_Stab", {"1": f"KEY{i + 1}", "2": "GND"}, LCSC["socket"],
+                         fields=sock))
     for i in range(4):
         keys.append(Part(f"SW{i + 8}", "Switch:SW_Push", f"AUX{i + 1} MX hotswap",
-                         "HebuIIDXPico:SW_MX_Hotswap_1U", {"1": f"AUX{i + 1}", "2": "GND"}, LCSC["socket"]))
+                         "HebuIIDXPico:SW_MX_Hotswap_1U", {"1": f"AUX{i + 1}", "2": "GND"}, LCSC["socket"],
+                         fields=sock))
     keys.append(Part("SW12", "Switch:SW_Push", "TACT1", "Button_Switch_SMD:SW_Push_1P1T_XKB_TS-1187A",
                      {"1": "BTN_T1", "2": "GND"}, LCSC["tact"]))
     keys.append(Part("SW13", "Switch:SW_Push", "TACT2", "Button_Switch_SMD:SW_Push_1P1T_XKB_TS-1187A",
@@ -170,10 +175,12 @@ def main_board():
                  {"5": "+5V", "4": f"TT_EN_{p}", "3": f"ISET_{p}", "1": V, "2": "GND"}, LCSC["lsw"]),
             R(f"R{r + 8}", "6.8k", f"ISET_{p}", "GND", "R6k8"),
             C(f"C{c + 3}", "10uF", V),
-            # ESD: 신호 4선 → +5V(상시) 기준 클램프
+            C(f"C{c + 4}", "1uF", "+5V"),          # 부하 스위치 VIN 바로 옆 입력 커패시터 (TI SLVA959 §5.3)
+            # ESD: 신호 4선 → +5V(상시) 기준 클램프. 채널은 서로 같으므로 포고 줄 순서에 맞춰 배정:
+            # 포고에서 TVS 패드까지 비아·분기 없이 곧게 (TI SLVA680 §2). 1·3 = 왼쪽 열(포고 쪽), 4·6 = 오른쪽 열
             Part(f"U{u + 3}", "Power_Protection:SRV05-4", "SRV05-4", FP_SOT6,
-                 {"1": f"P_LED_{p}", "2": "GND", "3": f"P_SCL_{p}", "4": f"P_SDA_{p}", "5": "+5V",
-                  "6": f"DET_{p}"}, LCSC["tvs"]),
+                 {"1": f"P_SCL_{p}", "2": "GND", "3": f"P_SDA_{p}", "4": f"DET_{p}", "5": "+5V",
+                  "6": f"P_LED_{p}"}, LCSC["tvs"]),
         ]
         pogo_net = {"GND": "GND", "TT_LED": f"P_LED_{p}", "SCL": f"P_SCL_{p}", "SDA": f"P_SDA_{p}",
                     "DET": f"DET_{p}", "+5V_TT": V}
@@ -262,7 +269,7 @@ BOARDS = {"main": main_board, "tt_pad": tt_pad_board, "tt_sensor": tt_sensor_boa
 # 프로젝트 라이브러리 표: 전역 표가 없는 환경(kicad-cli 포함)에서도 열리도록 쓰는 기본 라이브러리도 넣는다
 STOCK_SYM = ["power", "Device", "Switch", "74xGxx", "Power_Protection", "Regulator_Linear",
              "Sensor_Magnetic", "Connector_Generic", "Connector_Generic_MountingPin", "Mechanical"]
-STOCK_FP = ["Resistor_SMD", "Capacitor_SMD", "Package_TO_SOT_SMD", "Button_Switch_SMD", "MountingHole",
+STOCK_FP = ["Resistor_SMD", "Capacitor_SMD", "Package_TO_SOT_SMD", "Button_Switch_SMD", "MountingHole", "Fiducial",
             "Connector_Wire", "Connector_JST", "LED_SMD"]
 
 

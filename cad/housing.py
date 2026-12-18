@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import argparse
+import functools
 import math
 import socket
 from pathlib import Path
@@ -26,6 +27,7 @@ from build123d import (
 
 import params as P
 import hardware as HW
+import pcb_step as PS
 
 OUT = Path(__file__).resolve().parent.parent / "out" / "housing"
 MIN = (Align.CENTER, Align.CENTER, Align.MIN)
@@ -440,15 +442,16 @@ def tt_disc():
 
 
 def tt_sensor_board():
-    w, d, t = P.SENSOR_BOARD
+    """TMAG5273 센서 보드 (pcb/tt_sensor): 판 윗면 = 자석 시트 밑 0.6."""
     z1 = zr(-1.0) - 0.6
-    return box(-w / 2, w / 2, P.YC - d / 2, P.YC + d / 2, z1 - t, z1)
+    return PS.board("tt_sensor", z1 - P.SENSOR_BOARD[2], {}, "센서 보드 부품")
 
 
 def tt_pad_board():
-    pw, pd, pt = P.PAD_BOARD
-    b = box(P.JOINT_X - pw / 2, P.JOINT_X + pw / 2, P.YC - pd / 2, P.YC + pd / 2, P.Z_BASE - pt, P.Z_BASE)
-    return cut(b, [cyl(x, y, 2.2, P.Z_BASE - pt - 1, P.Z_BASE + 1) for x, y in pad_screws()])
+    """포고 대상 패드 보드 (pcb/tt_pad): 턱 홈, 윗면 = 밑판 윗면. 부품 없음 (패드·납땜 자리뿐)."""
+    return PS.board("tt_pad", P.Z_BASE - P.PAD_BOARD[2], {}, None)
+
+
 
 
 def dowel(x, y, z0):
@@ -487,6 +490,13 @@ KEY_PCB_SCREWS = [(P.PANEL_X0 + px, P.MAIN_KEYS[0][1]) for px in P.BLACK_PX] + \
                  [(P.PANEL_X0 + px, P.AUX_KEYS[0][1]) for px in P.BLACK_PX]
 
 
+def pogo_backup_xs():
+    """포고 백업 패드의 x 범위: 포트 A, 포트 B (키 유닛 중심 기준 180°)."""
+    a0, a1 = P.POGO_BACKUP_X
+    xc2 = P.KEY_X0 + P.KEY_X1
+    return [(a0, a1), (xc2 - a1, xc2 - a0)]
+
+
 def key_base():
     """(a) 키 유닛 밑판: 양 끝 립 아래 25mm는 비운다 (턱이 들어올 자리)."""
     x0, x1 = P.KEY_X0 + P.LEDGE, P.KEY_X1 - P.LEDGE
@@ -497,12 +507,13 @@ def key_base():
               + reveal_ring(P.KEY_XA, P.KEY_XB)) & only)
     posts = [cyl(*sw_xy(x, y, dx, dy), P.SOCKET_POST_D, P.Z_BASE - 0.01, P.Z_PCB0 - P.SOCKET_PAD_T)   # 소켓 받침 기둥 (+ PORON 패드)
              for x, y in P.MAIN_KEYS + P.AUX_KEYS for dx, dy in P.SOCKET_POSTS]
+    posts += [cyl(x, y, P.BASE_BOSS_D, P.Z_BASE - 0.01, P.Z_PCB0) for x, y in P.PCB_CLAMP_SCREWS]   # PCB 조임 기둥
     b = b.fuse(*posts)
     b = b - engraving("HebuIIDXPico", 276.0, 112.0, 10.0)
     b = b - engraving("based on iidx_pico by whowechina  CC BY-NC", 276.0, 92.0, 4.0)
     tools = []
     for x, y in KEY_BASE_SCREWS:
-        tools += cbore_hole_from_bottom(x, y, P.Z_BASE)
+        tools += cbore_hole_from_bottom(x, y, P.Z_PCB0 if (x, y) in P.PCB_CLAMP_SCREWS else P.Z_BASE)
     for _, x, y in P.TACTS:                        # 탭트 스위치 누름 구멍 (BOOTSEL, GPIO1, GPIO0)
         tools.append(cyl(x, y, 4.0, -1, P.Z_BASE + 1))
     tools += [cyl(x, y, P.FOOT_D + 0.4, -1, P.FOOT_POCKET) for x, y in KEY_FEET]   # 발 홈
@@ -566,8 +577,11 @@ def key_case():
         adds.append(box(x0 + 1, x1 - 1, 1, P.DEPTH - 1, P.Z_RIB0, P.Z_LEDGE0 + 0.5))
     # 보스: ① 상판 나사(모서리), ② 밑판 나사, ③ PCB 나사, 이음부 손나사·정렬 핀·자석
     adds += [cyl(x, y, P.CORNER_BOSS_D, P.Z_BASE, P.Z_CASE) for x, y in corner_points(x0, x1)]
-    adds += [cyl(x, y, P.BASE_BOSS_D, P.Z_BASE, P.Z_LEDGE0) for x, y in KEY_BASE_SCREWS]
+    adds += [cyl(x, y, P.BASE_BOSS_D, P.Z_PCB1 if (x, y) in P.PCB_CLAMP_SCREWS else P.Z_BASE, P.Z_LEDGE0)
+             for x, y in KEY_BASE_SCREWS]                    # PCB 조임 자리는 PCB 윗면에서 시작
     adds += [cyl(x, y, P.PCB_BOSS_D, P.Z_PCB1, P.Z_LEDGE0) for x, y in KEY_PCB_SCREWS]
+    adds += [box(*xs, P.YC - P.POGO_BACKUP_HALF_Y, P.YC + P.POGO_BACKUP_HALF_Y, P.Z_PCB1, P.Z_RIB0 + 0.5)
+             for xs in pogo_backup_xs()]                     # 포고 백업 패드 (PCB 윗면까지)
     for j in (JOINT_A, JOINT_B):
         adds += [cyl(x, y, 10.0, P.Z_BASE, P.Z_LEDGE0) for x, y in j["thumbs"]]
         adds += [cyl(x, y, P.PIN_BOSS_D, P.Z_BASE, P.Z_LEDGE0) for x, y in j["pins"]]
@@ -579,9 +593,8 @@ def key_case():
         tools += [rbox(x, y, *P.WELL, P.WELL_R, P.Z_RIB0 - 1, P.Z_LEDGE0) for x, y in P.MAIN_KEYS]
         tools += [rbox(x, y, P.AUX_WELL, P.AUX_WELL, P.WELL_R, P.Z_RIB0 - 1, P.Z_LEDGE0)
                   for x, y in P.AUX_KEYS]
-        uw, ud, uh = P.USB_C   # USB-C 몸체 자리
-        tools.append(box(P.USB_X - uw / 2 - 0.5, P.USB_X + uw / 2 + 0.5, P.DEPTH - P.WALL - ud,
-                         P.DEPTH, P.Z_PCB1 - 0.5, P.Z_PCB1 + uh + 0.5))
+        ub = pcb_bbox("USB-C")  # USB-C 몸체 자리 (KiCad 모델 + 0.5)
+        tools.append(box(ub.min.X - 0.5, ub.max.X + 0.5, ub.min.Y - 0.5, P.DEPTH, P.Z_PCB1 - 0.5, ub.max.Z + 0.5))
     for x, y in P.MAIN_KEYS:
         tools.append(rbox(x, y, *P.WELL, P.WELL_R, P.Z_PLATE, P.Z_BEZEL + 1))     # 키캡 우물
         tools.append(bezel_chamfer_tool(x, y, *P.WELL))
@@ -621,61 +634,38 @@ def key_case():
     tools.append(rbox(ux, P.DEPTH - P.WALL / 2, uw + 0.8, P.WALL + 2, 1.2,
                       P.Z_PCB1 - 0.4, P.Z_PCB1 + uh + 0.6))
     tools.append(usb_entry_chamfer())
-    px, py = P.PICO_XY
-    tools.append(box(px - P.PICO[0] / 2 - 1, px + P.PICO[0] / 2 + 1,
-                     py - P.PICO[1] / 2 - 1, py + P.PICO[1] / 2 + 1, P.Z_BASE, P.Z_PLATE))
+    pb = pcb_bbox("Pico")   # KiCad 모델 (마이크로 USB 끝 포함) + 1
+    tools.append(box(pb.min.X - 1, pb.max.X + 1, pb.min.Y - 1, pb.max.Y + 1, P.Z_BASE, P.Z_PLATE))
     return cut(c, tools)
 
 
-def key_pcb():
-    x0, x1 = P.KEY_XA + P.WALL + 0.5, P.KEY_XB - P.WALL - 0.5
-    pcb = box(x0, x1, P.WALL + 0.5, P.DEPTH - P.WALL - 0.5, P.Z_PCB0, P.Z_PCB1)
-    tools = []
-    for x, y in KEY_BASE_SCREWS:
-        tools.append(cyl(x, y, P.BASE_BOSS_D + 0.6, P.Z_PCB0 - 1, P.Z_PCB1 + 1))
-    for x, y in KEY_PCB_SCREWS:
-        tools.append(cyl(x, y, P.M3_HOLE, P.Z_PCB0 - 1, P.Z_PCB1 + 1))
-    for x, y in corner_points(P.KEY_XA, P.KEY_XB):      # ① 상판 볼트 보스가 지나가는 자리
-        tools.append(cyl(x, y, P.CORNER_BOSS_D + 0.6, P.Z_PCB0 - 1, P.Z_PCB1 + 1))
-    for j in (JOINT_A, JOINT_B):
-        for x, y in j["thumbs"]:
-            tools.append(cyl(x, y, 10.6, P.Z_PCB0 - 1, P.Z_PCB1 + 1))
-        for x, y in j["pins"]:
-            tools.append(cyl(x, y, P.PIN_BOSS_D + 0.6, P.Z_PCB0 - 1, P.Z_PCB1 + 1))
-        for x, y in j["magnets"]:
-            tools.append(cyl(x, y, P.MAGNET_D + 3.6, P.Z_PCB0 - 1, P.Z_PCB1 + 1))
-    for x, y in P.MAIN_KEYS + P.AUX_KEYS:        # MX 5핀: 가운데 기둥 + 옆 다리 2 + 핫스왑 핀 2
-        tools.append(cyl(x, y, P.MX_CENTER_POST, P.Z_PCB0 - 1, P.Z_PCB1 + 1))
-        tools += [cyl(*sw_xy(x, y, dx, dy), P.MX_PEG_HOLE, P.Z_PCB0 - 1, P.Z_PCB1 + 1) for dx, dy in P.MX_PEGS]
-        tools += [cyl(*sw_xy(x, y, dx, dy), P.MX_PIN_HOLE, P.Z_PCB0 - 1, P.Z_PCB1 + 1) for dx, dy in P.MX_PINS]
-    for x, y in P.MAIN_KEYS:                     # 스태빌 구멍
-        for s in (-1, 1):                         # 2U 스태빌: 구멍 2개 (Ø3.05 / Ø4.0)
-            for off, d in (P.STAB_HOLE_A, P.STAB_HOLE_B):
-                tools.append(cyl(x + off, y + s * P.STAB_DY, d, P.Z_PCB0 - 1, P.Z_PCB1 + 1))
-    return cut(pcb, tools)
+KEY_PCB_GROUPS = {"RPi_Pico": "Pico", "HRO_TYPE-C": "USB-C", "SW_Hotswap": "핫스왑 소켓", "Pogo_SMD": "포고 2x8 ×2",
+                  "LED_SK6812": "키 LED SK6812MINI-E ×11", "SW_Push": "택트 스위치 ×3"}
 
 
-def key_electronics():
-    parts = []
-    px, py = P.PICO_XY
-    parts.append(("Pico", box(px - P.PICO[0] / 2, px + P.PICO[0] / 2, py - P.PICO[1] / 2,
-                               py + P.PICO[1] / 2, P.Z_PCB1, P.Z_PCB1 + P.PICO[2] + 1.0)))
-    uw, ud, uh = P.USB_C
-    parts.append(("USB-C", box(P.USB_X - uw / 2, P.USB_X + uw / 2, P.DEPTH - P.WALL - ud + 0.5,
-                                P.DEPTH - P.WALL + 0.5, P.Z_PCB1, P.Z_PCB1 + uh)))
-    sockets = []
-    for x, y in P.MAIN_KEYS + P.AUX_KEYS:        # 핫스왑 소켓 (PCB 밑면)
-        sockets.append(socket_body(x, y, P.Z_PCB0 - 1.8, P.Z_PCB0)                 # 실제 소켓은 가운데 기둥을 비켜 감
-                       - cyl(x, y, P.MX_CENTER_POST + 0.4, P.Z_PCB0 - 3, P.Z_PCB0 + 1)
-                       - Compound([cyl(*sw_xy(x, y, dx, dy), P.MX_PEG_HOLE + 0.4, P.Z_PCB0 - 3, P.Z_PCB0 + 1)
-                                   for dx, dy in P.MX_PEGS]))
-    parts.append(("핫스왑 소켓", Compound(sockets)))
-    pogos = []
-    for j in (JOINT_A, JOINT_B):
-        for x, y in j["pogos"]:
-            pogos.append(cyl(x, y, 1.6, P.Z_BASE, P.Z_PCB0))
-    parts.append(("포고 2x8 ×2", Compound(pogos)))
-    return parts
+@functools.cache
+def key_pcb_parts():
+    """메인 PCB (pcb/main): 판 + 부품 무리 [(이름, 모양)]. 판 밑면 = Z_PCB0."""
+    return PS.board("main", P.Z_PCB0, KEY_PCB_GROUPS, "PCB 밑면 수동 부품·IC")
+
+
+def pcb_bbox(name):
+    return dict(key_pcb_parts())[name].bounding_box(optimal=False)
+
+
+def pcb_bottom_parts():
+    """메인 PCB 밑면 부품 하나하나의 외곽 상자 (소켓·LED·수동 부품·IC·택트·포고)."""
+    out = []
+    for name, shape in key_pcb_parts():
+        if name in ("판", "동박"):
+            continue
+        for c in shape.children:
+            b = c.bounding_box(optimal=False)
+            if b.min.Z < P.Z_PCB0 - 0.05:
+                out.append(b)
+    return out
+
+
 
 
 def cross(x, y, a, b, z0, z1):
@@ -690,14 +680,6 @@ def sw_xy(x, y, dx, dy):
     return x + dx * math.cos(a) - dy * math.sin(a), y + dx * math.sin(a) + dy * math.cos(a)
 
 
-def socket_body(x, y, z0, z1, grow=0.0):
-    """핫스왑 소켓 몸체 (회전 반영)."""
-    x0, x1, y0, y1 = P.SOCKET_BOX
-    c = sw_xy(x, y, (x0 + x1) / 2, (y0 + y1) / 2)
-    w, d = x1 - x0 + 2 * grow, y1 - y0 + 2 * grow
-    if round(P.SWITCH_ROT) % 180 == 90:
-        w, d = d, w
-    return box(c[0] - w / 2, c[0] + w / 2, c[1] - d / 2, c[1] + d / 2, z0, z1)
 
 
 def mx_switch(x, y, travel=0.0):
@@ -792,6 +774,21 @@ CLEAR = (0.80, 0.90, 0.95)
 RESIN = (0.70, 0.85, 0.92)
 
 
+PCB_COLORS = {"판": (0.06, 0.06, 0.07), "동박": (0.85, 0.65, 0.2), "Pico": (0.05, 0.4, 0.15), "USB-C": (0.8, 0.8, 0.82),
+              "핫스왑 소켓": (0.92, 0.92, 0.9), "포고 2x8 ×2": (0.9, 0.7, 0.2), "키 LED SK6812MINI-E ×11": (0.97, 0.97, 0.95),
+              "택트 스위치 ×3": (0.15, 0.15, 0.17)}
+PCB_KINDS = {"핫스왑 소켓": "hw:MX 핫스왑 소켓 (Kailh CPG151101S11)|11", "포고 2x8 ×2": "hw:포고 핀 2.54 (SMD, 경질 금도금)|32"}
+
+
+def pcb_parts(groups, rename, layer, board_rgb=None):
+    """pcb_step.board() 결과 → 부품 목록 항목. 판은 rename으로 이름을 바꾼다."""
+    out = []
+    for name, shape in groups:
+        rgb = board_rgb if (name == "판" and board_rgb) else PCB_COLORS.get(name, (0.3, 0.3, 0.33))
+        out.append((rename.get(name, name), shape, rgb, 1.0, PCB_KINDS.get(name), layer))
+    return out
+
+
 def build_turntable_unit():
     z0, z1 = P.Z_CASE - 1, P.Z_TOP + 1
     return [
@@ -806,8 +803,8 @@ def build_turntable_unit():
         ("자석 5×2", tt_magnet(), (0.4, 0.4, 0.45), 1.0, "hw:센서 자석 Ø5×2 (직경 방향 착자)|1", 3),
         ("원반 시트 (원작 2B)", tt_disc_seat(), RESIN, 0.6, "stl:tt_disc_seat", 5),
         ("원반 Ø220 (검정 아크릴)", tt_disc(), (0.08, 0.08, 0.1), 1.0, "dxf:tt_disc", 6),
-        ("센서 보드 AS5600", tt_sensor_board(), (0.1, 0.45, 0.2), 1.0, None, 1),
-        ("패드 보드 2x8", tt_pad_board(), (0.85, 0.65, 0.15), 1.0, None, 0),
+    ] + pcb_parts(tt_sensor_board(), {"판": "센서 보드 TMAG5273", "동박": "센서 보드 동박"}, 1) \
+      + pcb_parts(tt_pad_board(), {"판": "패드 보드 2x8", "동박": "패드 보드 동박 (포고 대상 패드)"}, 0, board_rgb=(0.85, 0.65, 0.15)) + [
         ("정렬 다웰핀 Ø6×20 ×2", Compound(tt_pins()), (0.75, 0.75, 0.8), 1.0, "hw:정렬 다웰핀 Ø6×20 (ISO 8734 m6, 경화강)|2", 0),
         ("자석 ×2", Compound(tt_magnets()), (0.4, 0.4, 0.45), 1.0, "hw:이음 자석 Ø10×2 (네오디뮴)|2", 0),
         ("스킨 (턴테이블)", skin(P.TT_X0, P.TT_X1, tt_top_holes(z0, z1)), (0.95, 0.5, 0.15), 0.35, "dxf:tt_skin", 3),
@@ -824,10 +821,8 @@ def build_key_unit(filler_right=True):
     parts = [
         ("(a) 밑판", key_base(), RESIN, 0.55, "stl:key_base", 0),
         ("빈 끝 받침 (제안)", key_end_filler(filler_right), (0.95, 0.75, 0.3), 0.7, "stl:key_end_filler", 0),
-        ("메인 PCB 1.6", key_pcb(), (0.1, 0.45, 0.2), 0.9, None, 1),
     ]
-    elec_kind = {"핫스왑 소켓": "hw:MX 핫스왑 소켓 (Kailh)|11", "포고 2x8 ×2": "hw:포고 핀 2.54 (SMD, 경질 금도금)|32"}
-    parts += [(n, s, (0.35, 0.35, 0.4), 1.0, elec_kind.get(n), 1) for n, s in key_electronics()]
+    parts += pcb_parts(key_pcb_parts(), {"판": "메인 PCB 1.6", "동박": "메인 PCB 동박 (배선·패드·비아)"}, 1)
     parts += [
         ("MX 스위치 ×11", Compound(switches), (0.25, 0.25, 0.3), 1.0, "hw:MX 스위치|11", 2),
         ("2U 스태빌 ×7", Compound(stabs), (0.2, 0.2, 0.2), 1.0, "hw:MX 2U PCB 마운트 스태빌라이저|7", 2),
@@ -861,13 +856,13 @@ def bottom_bolts(name, points, z_need, face=None):
 
 
 def key_foam():
-    """PCB 밑 흡음 폼: 키 밑판 위, 소켓·나사·스태빌·탭트 스위치·보스 자리를 따냄."""
+    """PCB 밑 흡음 폼: 키 밑판 위. PCB 밑면 부품(KiCad 모델 외곽 + 0.8)·스위치 다리·받침 기둥·나사·스태빌·보스 자리를 따냄."""
     f = box(P.KEY_X0 + P.LEDGE + 1, P.KEY_X1 - P.LEDGE - 1, P.WALL + 0.5, P.DEPTH - P.WALL - 0.5,
             P.Z_BASE, P.Z_BASE + P.FOAM_T)
     z0, z1 = P.Z_BASE - 1, P.Z_BASE + P.FOAM_T + 1
     tools = []
-    for x, y in P.MAIN_KEYS + P.AUX_KEYS:            # 핫스왑 소켓, 스위치 다리, 소켓 받침 기둥
-        tools.append(socket_body(x, y, z0, z1, grow=0.8))
+    tools += [box(b.min.X - 0.8, b.max.X + 0.8, b.min.Y - 0.8, b.max.Y + 0.8, z0, z1) for b in pcb_bottom_parts()]
+    for x, y in P.MAIN_KEYS + P.AUX_KEYS:            # 스위치 다리, 소켓 받침 기둥
         tools.append(cyl(x, y, P.MX_CENTER_POST + 1.0, z0, z1))
         tools += [cyl(*sw_xy(x, y, dx, dy), P.MX_PEG_HOLE + 1.0, z0, z1) for dx, dy in P.MX_PEGS]
         tools += [cyl(*sw_xy(x, y, dx, dy), P.SOCKET_POST_D + 0.6, z0, z1) for dx, dy in P.SOCKET_POSTS]
@@ -877,7 +872,6 @@ def key_foam():
         for s in (-1, 1):
             for off, d in (P.STAB_HOLE_A, P.STAB_HOLE_B):
                 tools.append(cyl(x + off, y + s * P.STAB_DY, d + 3.0, z0, z1))
-    tools += [cyl(x, y, 8.0, z0, z1) for _, x, y in P.TACTS]                                           # 탭트 스위치
     return cut(f, tools)
 
 

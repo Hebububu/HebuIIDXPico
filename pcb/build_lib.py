@@ -126,6 +126,14 @@ def pico_labels(text):
     return re.sub(r'\(fp_text user .*?\n\t\)', resize, text, flags=re.S)
 
 
+# 원작 3D 모델 (원작 저장소 PCB/Pico/3dmodels에서 lib/HebuIIDXPico.3dshapes로 복사해 둔 것)
+MODEL_PATHS = {
+    "D:/Code/groove_pico/PCB/Lib/3dmodels/Raspberry Pi Pico-R3.STEP":
+        "${KIPRJMOD}/../lib/HebuIIDXPico.3dshapes/RPi_Pico_R3.step",
+    "${KIPRJMOD}/3dmodels/698b116-264-211.STEP": "${KIPRJMOD}/../lib/HebuIIDXPico.3dshapes/HRO_TYPE-C-31-M-12.step",
+}
+
+
 def copy_footprints(orig_pcb_dir):
     out = OUT.parent / "HebuIIDXPico.pretty"
     out.mkdir(exist_ok=True)
@@ -137,6 +145,11 @@ def copy_footprints(orig_pcb_dir):
             text = pico_labels(text)
             i = text.index("\t(model ")
             text = text[:i] + TP6_PAD + text[i:]
+            # TP2/TP3 USB 납땜 슬롯 1.5×2.4 → 1.2×2.4: JLC 도금 슬롯은 길이 ≥ 폭 × 2 (패드 2×2.8 그대로)
+            assert text.count("(drill oval 1.5 2.4)") == 2
+            text = text.replace("(drill oval 1.5 2.4)", "(drill oval 1.2 2.4)")
+        for old_model, new_model in MODEL_PATHS.items():
+            text = text.replace(f'(model "{old_model}"', f'(model "{new_model}"')
         (out / f"{name}.kicad_mod").write_text(text, encoding="utf-8")
 
 

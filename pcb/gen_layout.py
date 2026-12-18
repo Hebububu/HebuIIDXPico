@@ -73,6 +73,10 @@ def corner_points(x0, x1, inset=P.TOP_SCREW_INSET):
     return [(x0 + inset, inset), (x1 - inset, inset), (x0 + inset, P.DEPTH - inset), (x1 - inset, P.DEPTH - inset)]
 
 
+# 피듀셜 (x, y, 밑면): 면마다 비대칭 세 점. 키·버스 차선·포트 회로를 피한 빈자리 (route_main.py가 장애물로 본다)
+FIDUCIALS = [(195.0, 66.0, False), (351.0, 66.0, False), (195.0, 232.0, False),
+             (195.0, 60.0, True), (351.0, 60.0, True), (345.0, 226.0, True)]
+
 # 나사 보스(x=183, 363)와 0.5 mm 간격을 두고 양쪽 측면을 직선으로 유지.
 BODY_X0 = 183.0 + P.BASE_BOSS_D / 2 + 0.5
 MAIN_Y0, MAIN_Y1 = 53.0, P.DEPTH - P.WALL - 0.5
@@ -142,6 +146,10 @@ def load_fp(fpid):
     if fp is None:
         raise SystemExit(f"풋프린트 없음: {fpid}")
     fp.SetFPID(pcbnew.LIB_ID(lib, name))
+    for model in fp.Models():           # 기본 라이브러리에 파일이 없는 모델 → 우리 모델 (pcb/gen_3dmodels.py)
+        own = OWN_FP.parent / "HebuIIDXPico.3dshapes" / Path(model.m_Filename).name
+        if lib != "HebuIIDXPico" and own.exists():
+            model.m_Filename = "${KIPRJMOD}/../lib/HebuIIDXPico.3dshapes/" + own.name
     return fp
 
 
@@ -177,6 +185,7 @@ class Builder:
             fp.SetLayerAndFlip(pcbnew.B_Cu)
         fp.SetPosition(kxy(x, y))
         fp.SetOrientationDegrees(rot)
+        jlc_silk(fp)
         for pad in fp.Pads():
             net = self.pin_nets.get((ref, pad.GetNumber()))
             if net:
@@ -313,6 +322,20 @@ class Builder:
             z.Outline().Append(kxy(px, py))
         self.board.Add(z)
 
+    def fiducials(self):
+        """회로도에 없는 판 전용 부품 (BOM·좌표 파일 제외). 비대칭 세 귀퉁이."""
+        for i, (x, y, back) in enumerate(FIDUCIALS):
+            fp = load_fp("Fiducial:Fiducial_1mm_Mask2mm")
+            fp.SetReference(f"FID{i + 1}")
+            fp.SetValue("Fiducial")
+            fp.SetBoardOnly(True)
+            fp.SetExcludedFromBOM(True)
+            fp.SetExcludedFromPosFiles(True)
+            self.board.Add(fp)
+            if back:
+                fp.SetLayerAndFlip(pcbnew.B_Cu)
+            fp.SetPosition(kxy(x, y))
+
     def rect_marker(self, x0, y0, x1, y1, layer):
         r = pcbnew.PCB_SHAPE(self.board, pcbnew.SHAPE_T_RECT)
         r.SetStart(kxy(x0, y1))
@@ -350,7 +373,10 @@ class Builder:
 
 
 # ------------------------------------------------------------------ 메인 PCB
-GROUND_PLANES = (pcbnew.In1_Cu, pcbnew.In2_Cu)
+GROUND_PLANES = (pcbnew.In1_Cu,)
+# 내층: In1 = GND (윗면 신호선 기준면), In2 = +5V (키 LED·버퍼·포트 부하 스위치 전원을 비아로 바로 받음).
+# +5V를 면으로 돌려 외층에는 신호만 남긴다 (키 신호 버스가 전원선을 건너지 않게).
+INNER_PLANES = {pcbnew.In1_Cu: "GND", pcbnew.In2_Cu: "+5V"}
 
 
 def inner_outline(outer):
@@ -364,18 +390,18 @@ def inner_outline(outer):
 
 
 def add_ground_planes(board):
-    """2층 메인 보드의 외층과 관통 비아를 유지하고 내층 두 장을 GND로 추가한다."""
+    """2층 메인 보드의 외층과 관통 비아를 유지하고 내층 두 장(In1 GND, In2 +5V)을 추가한다."""
     if board.GetCopperLayerCount() != 2:
         raise ValueError("2층 보드에서만 내층 추가 가능")
     front = next(z for z in board.Zones() if z.GetLayer() == pcbnew.F_Cu
                  and not z.GetIsRuleArea() and z.GetNetname() == "GND")
     board.SetCopperLayerCount(4)
     inner = inner_outline(front.Outline())
-    for layer in GROUND_PLANES:
+    for layer, net in INNER_PLANES.items():
         board.SetLayerType(layer, pcbnew.LT_POWER)
         zone = pcbnew.ZONE(board)
         zone.SetLayer(layer)
-        zone.SetNet(front.GetNet())
+        zone.SetNet(board.FindNet(net))
         zone.Outline().AddOutline(inner.Outline(0))
         zone.SetLocalClearance(pcbnew.FromMM(0.3))
         zone.SetMinThickness(pcbnew.FromMM(0.25))
@@ -387,14 +413,32 @@ def add_ground_planes(board):
 # 포트 A 회로 배치 (전역 좌표, 밑면). 포트 B는 이것을 키 유닛 중심 기준 180° 돌린 자리.
 # 패드 보드(12×32, 턱 홈) 위는 포고 외 부품 금지 → x 155.5~169.5, y 125.5~159.5
 PORT_A = {   # ref: (x, y, rot)
-    "U13": (173.6, 142.5, 0),     # ESD SRV05-4: 포고 바로 옆
+    "U13": (171.8, 142.5, 0),     # ESD SRV05-4: 포고 바로 옆 (패드 보드 금지 구역 x 169.5 + 몸통 반폭). 핀 1·3 = SCL·SDA (포고 줄과 같은 높이)
     "R12": (177.8, 145.4, 0), "R13": (177.8, 139.6, 0),               # I2C 직렬 47Ω
-    "U10": (176.0, 131.0, 90), "C20": (180.0, 128.5, 0), "R14": (176.0, 126.0, 0),   # TT LED 버퍼, 33Ω
-    "U12": (175.5, 154.5, 270), "C23": (180.5, 158.0, 90), "R18": (180.5, 152.0, 0),  # 부하 스위치
+    # 바이패스 커패시터는 전원 핀 옆 1~1.5mm (TI SLVA959 §5.3.1): 커패시터 1번 패드(전원)가 IC 전원 핀을 본다
+    "U10": (176.0, 131.0, 90), "C20": (179.25, 132.14, 0), "R14": (176.0, 126.0, 0),  # TT LED 버퍼, 33Ω
+    "U12": (175.5, 154.5, 270), "C23": (174.55, 158.3, 90), "R18": (180.5, 152.0, 0),  # 부하 스위치, C23 = OUT 옆
+    "C24": (174.55, 150.9, 270),                                                      # 부하 스위치 VIN 입력 1µF
     "R15": (191.0, 150.0, 0), "R16": (191.0, 153.0, 0), "R17": (191.0, 156.0, 0),     # DET
-    "C21": (191.0, 159.0, 0), "U11": (196.0, 157.0, 0), "C22": (196.0, 161.0, 0),
+    "C21": (191.0, 159.0, 0), "U11": (196.0, 157.0, 0), "C22": (199.55, 156.05, 0),
     "R10": (191.0, 136.0, 0), "R11": (191.0, 133.0, 0),               # I2C 풀업 4.7k
 }
+
+
+def jlc_silk(fp):
+    """JLC 실크 최소: 선 0.15, 글자 높이 1.0 / 획 0.15. 기본 풋프린트의 0.12 선은 0.15로 굵히고,
+    1.0보다 작은 글자(Pico 핀 이름 0.6 등)는 인쇄되지 않을 수 있어 Fab 층으로 옮긴다."""
+    silk = {pcbnew.F_SilkS: pcbnew.F_Fab, pcbnew.B_SilkS: pcbnew.B_Fab}
+    for g in fp.GraphicalItems():
+        if g.GetLayer() not in silk:
+            continue
+        if isinstance(g, pcbnew.PCB_TEXT):
+            if g.GetTextHeight() < pcbnew.FromMM(0.99):
+                g.SetLayer(silk[g.GetLayer()])
+            elif g.GetTextThickness() < pcbnew.FromMM(0.15):
+                g.SetTextThickness(pcbnew.FromMM(0.15))
+        elif hasattr(g, "GetWidth") and 0 < g.GetWidth() < pcbnew.FromMM(0.15):
+            g.SetWidth(pcbnew.FromMM(0.15))
 
 
 def port_b_ref(ref):
@@ -420,20 +464,20 @@ def main_board():
 
     # ---- MCU / USB (윗면), 탭트(밑면)
     px, py = P.PICO_XY
-    b.place("U1", px, py, rot=90)                         # Pico: USB 끝(TP2/TP3)이 왼쪽(USB-C 쪽)
+    b.place("U1", px, py, rot=270)                        # Pico: 핀 1~20 줄이 위, TP2/TP3(USB)가 오른쪽 끝
     b.place("J1", P.USB_X, P.DEPTH - P.WALL, rot=180)     # USB-C 입이 뒤쪽 벽으로
     b.place("R1", P.USB_X + 5.0, 271.0, rot=90, back=True)  # CC1
     b.place("R2", P.USB_X - 5.0, 271.0, rot=90, back=True)  # CC2
     b.place("C1", P.USB_X + 10.0, 273.0, rot=90, back=True)
     b.place("C2", P.USB_X + 13.5, 273.0, rot=90, back=True)
-    b.place("C3", 300.0, py - 10.5, rot=0, back=True)
+    b.place("C3", 302.0, py - 14.0, rot=90, back=True)       # +3V3: 모듈 오른쪽 아래 (밑면 키 다발 자리를 비움)
     tact_ref = {"BOOTSEL": "SW14", "GPIO1": "SW12", "GPIO0": "SW13"}
     for name, x, y in P.TACTS:
         b.place(tact_ref[name], x, y, rot=0, back=True)
     # 키 LED 버퍼: Pico GPIO13 근처
-    b.place("U2", 309.0, py - 16.5, rot=0, back=True)
-    b.place("C4", 309.0, py - 19.7, rot=0, back=True)
-    b.place("R3", 304.0, py - 16.5, rot=90, back=True)
+    b.place("U2", 252.0, py + 16.0, rot=0, back=True)       # 핀 17(GPIO13) 위
+    b.place("C4", 255.55, py + 15.05, rot=0, back=True)     # 바이패스: 1번 패드가 U2 5번(+5V) 옆 1.6mm (코트야드 맞닿음)
+    b.place("R3", 247.0, py + 16.0, rot=90, back=True)
 
     # ---- 포트 A / B
     for ref, (x, y, r) in PORT_A.items():
@@ -451,6 +495,9 @@ def main_board():
         if ref[:2] in ("J1", "J2") and len(ref) == 4:
             for pad in fp.Pads():
                 pad.SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_FULL)
+
+    # ---- 피듀셜 (JLCPCB 양면 Standard PCBA: 면마다 3개, 1mm 구리 + 2mm 마스크, 판 가장자리에서 3.35 이상)
+    b.fiducials()
 
     # ---- ③ PCB 볼트 구멍
     for i, (x, y) in enumerate(KEY_PCB_SCREWS):
@@ -547,10 +594,10 @@ def retrim_main():
         raise SystemExit(f"새 외곽 밖 배선: {bad[:10]}")
     inner = inner_outline(poly)
     for z in b.board.Zones():
-        if z.GetIsRuleArea() or z.GetNetname() != "GND":
+        if z.GetIsRuleArea() or z.GetNetname() not in ("GND", "+5V"):
             continue
         z.Outline().RemoveAllContours()
-        z.Outline().AddOutline((inner if z.GetLayer() in GROUND_PLANES else poly).Outline(0))
+        z.Outline().AddOutline((inner if z.GetLayer() in INNER_PLANES else poly).Outline(0))
     pcbnew.ZONE_FILLER(b.board).Fill(b.board.Zones())
     pcbnew.SaveBoard(str(pcb), b.board)
     print(f"외곽 교체, 판 밖 GND 비아 {removed}개 삭제")
@@ -559,8 +606,8 @@ def retrim_main():
 
 def main_holes():
     holes = []
-    for x, y in KEY_BASE_SCREWS:
-        holes.append((x, y, P.BASE_BOSS_D + 0.6))
+    for x, y in KEY_BASE_SCREWS:      # ② 보스가 지나가는 자리. PCB 조임 자리는 볼트만 지나감 (밑판 기둥 ↔ 케이스 보스 사이에 낌)
+        holes.append((x, y, P.M3_HOLE if (x, y) in P.PCB_CLAMP_SCREWS else P.BASE_BOSS_D + 0.6))
     for x, y in corner_points(P.KEY_XA, P.KEY_XB):
         holes.append((x, y, P.CORNER_BOSS_D + 0.6))
     for jx in (P.JOINT_X, 2 * KEY_XC - P.JOINT_X):
@@ -592,12 +639,16 @@ def verify_main(b):
 
 
 def write_project_rules(pro, power_nets):
-    """넷 클래스: 전원 0.8mm, GND 0.5mm, 기본 0.25mm."""
+    """넷 클래스: 전원 0.8mm, GND 0.5mm, 기본 0.25mm.
+    최소값은 JLCPCB 일반 FR-4 (1 oz) 능력표 기준에 여유를 둔 값 (2026-11 확인):
+      선폭·간격 0.127 (JLC 4층 0.09, 2층 0.10) · 비아 0.3 / 0.6 (추가 요금 없는 0.3 / 0.45 이상) · 비아 고리 0.15
+      구멍 ↔ 구리 0.28 (PTH ↔ 선 0.28, 비아 0.20) · 구멍 ↔ 구멍 0.45 (패드 구멍) · 판 가장자리 0.3 (JLC 0.2)
+      실크 글자 높이 1.0 · 획 0.15"""
     data = json.loads(pro.read_text(encoding="utf-8")) if pro.exists() else {}
     data.setdefault("meta", {"filename": pro.name, "version": 3})
     data["net_settings"] = {
         "classes": [
-            {"name": "Default", "clearance": 0.2, "track_width": 0.25, "via_diameter": 0.6, "via_drill": 0.3,
+            {"name": "Default", "clearance": 0.2, "track_width": 0.2, "via_diameter": 0.6, "via_drill": 0.3,
              "microvia_diameter": 0.3, "microvia_drill": 0.1, "diff_pair_width": 0.2, "diff_pair_gap": 0.25,
              "diff_pair_via_gap": 0.25, "wire_width": 6, "bus_width": 12, "line_style": 0, "pcb_color": "rgba(0, 0, 0, 0.000)",
              "schematic_color": "rgba(0, 0, 0, 0.000)", "priority": 2147483647},
@@ -616,13 +667,13 @@ def write_project_rules(pro, power_nets):
                              [{"netclass": "GND", "pattern": "GND"}],
     }
     data.setdefault("board", {})["design_settings"] = {
-        "rules": {"min_copper_edge_clearance": 0.2, "min_clearance": 0.15, "min_track_width": 0.15,
-                  "min_via_diameter": 0.5, "min_through_hole_diameter": 0.3, "min_hole_clearance": 0.25,
-                  "min_hole_to_hole": 0.25, "min_silk_clearance": 0.0, "min_text_height": 0.6,
-                  "min_text_thickness": 0.1, "solder_mask_to_copper_clearance": 0.0},
-        "rule_severities": {"silk_overlap": "ignore", "silk_over_copper": "ignore", "silk_edge_clearance": "ignore"},
+        "rules": {"min_copper_edge_clearance": 0.2, "min_clearance": 0.127, "min_track_width": 0.127,
+                  "min_via_diameter": 0.45, "min_via_annular_width": 0.15, "min_through_hole_diameter": 0.3,
+                  "min_hole_clearance": 0.28, "min_hole_to_hole": 0.45, "min_silk_clearance": 0.15,
+                  "min_text_height": 1.0, "min_text_thickness": 0.15, "solder_mask_to_copper_clearance": 0.0},
+        "rule_severities": {"silk_overlap": "warning", "silk_over_copper": "warning", "silk_edge_clearance": "ignore"},
         "defaults": {"copper_line_width": 0.2, "copper_text_size_h": 1.5, "copper_text_size_v": 1.5,
-                     "copper_text_thickness": 0.3, "silk_line_width": 0.12, "silk_text_size_h": 1.0,
+                     "copper_text_thickness": 0.3, "silk_line_width": 0.15, "silk_text_size_h": 1.0,
                      "silk_text_size_v": 1.0, "silk_text_thickness": 0.15, "board_outline_line_width": 0.1,
                      "fab_line_width": 0.1, "fab_text_size_h": 1.0, "fab_text_size_v": 1.0,
                      "fab_text_thickness": 0.15, "other_line_width": 0.1, "courtyard_line_width": 0.05,

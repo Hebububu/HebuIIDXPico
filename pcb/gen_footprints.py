@@ -19,6 +19,7 @@ from pathlib import Path
 from sexpr import Q, dump
 
 OUT = Path(__file__).parent / "lib" / "HebuIIDXPico.pretty"
+MODELS = "${KIPRJMOD}/../lib/HebuIIDXPico.3dshapes/"   # pcb/gen_3dmodels.py
 VERSION = 20260206
 
 # ---- MX 스위치 (위에서 본 좌표, Y 아래). 출처: KiCad SW_Cherry_MX_1.00u_PCB / 2.00u_PCB (원점을 스위치 중심으로)
@@ -138,7 +139,7 @@ def mx_hotswap(name, stab):
     descr = ("MX 5-pin PCB-mount switch with Kailh-type hotswap socket CPG151101S11 (place on B.Cu)"
              + (", 2U PCB-mount stabilizer holes" if stab else ""))
     footprint(name, descr, "MX hotswap Kailh" + (" stabilizer 2U" if stab else ""), items,
-              ref_xy=(0, -9.5), val_xy=(0, 10.5) if stab else (0, 9))
+              ref_xy=(0, -9.5), val_xy=(0, 10.5) if stab else (0, 9), model=MODELS + "SW_Hotswap_Kailh_MX_B.step")
 
 
 def pogo():
@@ -147,7 +148,7 @@ def pogo():
              circle((0, 0), 1.0, "F.Fab", 0.1, k),
              circle((0, 0), 1.2, "F.CrtYd", 0.05, k)]       # 2.54 간격으로 2×8 배열이 되게 (몸체 Ø2.0)
     footprint("Pogo_SMD_D2.0", "SMD spring pogo pin, body D2.0, pad D2.2 (BWCD-L3.5W2.0H1.0, place on B.Cu)",
-              "pogo pin spring", items, ref_xy=(0, -2.3), val_xy=(0, 2.3))
+              "pogo pin spring", items, ref_xy=(0, -2.3), val_xy=(0, 2.3), model=MODELS + "Pogo_SMD_D2.0.step")
 
 
 def pogo_target():

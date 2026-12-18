@@ -48,11 +48,14 @@ class Space:
             if poly.Contains(pos):
                 return False
         for p in self.pads:
-            if p is ignore_pad:
-                continue
             if p.HasHole() and p.GetEffectiveHoleShape().Collide(c, MM(0.3)):
                 return False
             if p.GetNetCode() == net.GetNetCode() and p.GetNetCode() != 0:
+                # 같은 넷 패드라도 비아가 납땜 패드 안에 들어가면 안 된다 (via-in-pad: 납이 구멍으로 빠짐)
+                if any(p.IsOnLayer(L) and p.GetEffectiveShape(L).Collide(c, MM(0.1)) for L in (pcbnew.F_Cu, pcbnew.B_Cu)):
+                    return False
+                continue
+            if p is ignore_pad:
                 continue
             for layer in (pcbnew.F_Cu, pcbnew.B_Cu):
                 if p.IsOnLayer(layer) and p.GetEffectiveShape(layer).Collide(c, clr):
@@ -104,14 +107,19 @@ def add_track(board, a, b, net, layer, w=0.4):
     board.Add(t)
 
 
-def gnd_fanout(board, net_name="GND", avoid_fps=()):
-    """GND SMD 패드마다 바깥 방향으로 짧은 선 + 비아 (다른 면 GND와 연결)."""
+def gnd_fanout(board, net_name="GND", avoid_fps=(), skip_connected=False, width=0.4):
+    """GND SMD 패드마다 바깥 방향으로 짧은 선 + 비아 (다른 면 GND와 연결).
+    skip_connected: 이미 같은 넷 선이 닿아 있는 패드는 건너뛴다 (배선 뒤에 다시 돌릴 때)."""
     net = board.FindNet(net_name)
     sp = Space(board, avoid_fps)
     done = fail = 0
+    own = [t for t in board.GetTracks() if t.GetNetCode() == net.GetNetCode()]
     for fp in board.GetFootprints():
         for p in fp.Pads():
             if p.GetNetCode() != net.GetNetCode() or p.GetAttribute() != pcbnew.PAD_ATTRIB_SMD:
+                continue
+            if skip_connected and any(p.HitTest(t.GetStart()) or p.HitTest(t.GetEnd()) if t.GetClass() != "PCB_VIA"
+                                      else p.HitTest(t.GetPosition()) for t in own):
                 continue
             layer = pcbnew.B_Cu if p.IsOnLayer(pcbnew.B_Cu) else pcbnew.F_Cu
             c = p.GetPosition()
@@ -125,8 +133,8 @@ def gnd_fanout(board, net_name="GND", avoid_fps=()):
                     a = base + k * math.pi / 4
                     pos = _v(c.x + dist * math.cos(a), c.y + dist * math.sin(a))
                     if sp.via_ok(pos, MM(0.3), net, MM(0.25), ignore_pad=p) and \
-                            sp.seg_ok(c, pos, MM(0.4), layer, net, MM(0.2), p):
-                        add_track(board, c, pos, net, layer)
+                            sp.seg_ok(c, pos, MM(width), layer, net, MM(0.2), p):
+                        add_track(board, c, pos, net, layer, width)
                         add_via(board, pos, net)
                         ok = True
                         break

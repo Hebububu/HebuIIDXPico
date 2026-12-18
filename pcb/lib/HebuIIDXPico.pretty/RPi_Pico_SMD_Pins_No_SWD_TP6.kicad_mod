@@ -1356,7 +1356,7 @@
 	(pad "TP2" thru_hole roundrect
 		(at 1.3 -24.7)
 		(size 2 2.8)
-		(drill oval 1.5 2.4)
+		(drill oval 1.2 2.4)
 		(layers "*.Cu" "*.Mask")
 		(remove_unused_layers no)
 		(roundrect_rratio 0.2)
@@ -1376,7 +1376,7 @@
 	(pad "TP3" thru_hole roundrect
 		(at -1.3 -24.7)
 		(size 2 2.8)
-		(drill oval 1.5 2.4)
+		(drill oval 1.2 2.4)
 		(layers "*.Cu" "*.Mask")
 		(remove_unused_layers no)
 		(roundrect_rratio 0.2)
@@ -1401,7 +1401,7 @@
 		(remove_unused_layers no)
 		(uuid "7d0c3b1e-5a3f-4f5e-9a51-6b1f0c2d7e61")
 	)
-	(model "D:/Code/groove_pico/PCB/Lib/3dmodels/Raspberry Pi Pico-R3.STEP"
+	(model "${KIPRJMOD}/../lib/HebuIIDXPico.3dshapes/RPi_Pico_R3.step"
 		(offset
 			(xyz 0 0 0.5)
 		)

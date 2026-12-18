@@ -37,6 +37,45 @@ FOOTPRINTS = [("SW_MX_Hotswap_2U_Stab", "메인 키: MX 5핀 + 핫스왑 소켓 
               ("PogoTarget_2x8_P2.54", "턴테이블 포고 대상 패드 2×8, 페이스트 없음 (경질 금도금)")]
 
 
+# 검토·변경 기록 (최신이 위). 검토 페이지 마지막 탭.
+NOTES = [
+    ("2026-12-18 메인 PCB: Codex 주문 전 재검토 (제작 파일 기준)", [
+        "판단: 맨 PCB는 바로 주문 가능, PCBA는 소켓 CPL 수정 후 (반영함). Gerber 15개·드릴(도금 슬롯 6개)·외곽 닫힘·BOM/CPL 113개 일치·"
+        "Pico(U1)·나사 구멍·피듀셜 제외·LCSC 패키지 일치 확인.",
+        "핫스왑 소켓 11개: CPL이 MX 스위치 중심을 내보내 소켓 몸통과 약 4mm 어긋남 → FT Position Offset 0.75,3.95 추가.",
+        "포트 TVS: LED·DET가 TVS 앞에서 갈라지던 것 → TVS 뒤 길까지 잠금 (LED → R14, DET → R15·R16·R17).",
+        "주문 설정: 4층 1.6mm, 1oz/0.5oz, 적층 JLC04161H-7628, ENIG 권장, Standard PCBA 양면, JLC 레일 5mm, 배치 확인 켬.",
+        "JLC 미리보기에서 확인: 소켓 위치·방향, 역실장 LED 창·1번 핀, SOT-23 1번 핀, USB-C 방향·쉘 다리 납땜, 2차 리플로 공정.",
+    ]),
+    ("2026-12-18 메인 PCB: Codex 세컨드 오피니언 반영 (TI 지침 + JLCPCB 제약)", [
+        "USB D+/D−: Freerouting 자유 배선 → 잠근 결합 차동 쌍. 폭 0.30 / 간격 0.20 (JLC04161H-7628 적층 겉층, "
+        "IPC-2141 근사 Zdiff ≈ 90Ω), 윗면(In1 GND 기준)으로 Pico TP2/TP3까지. 두 선 비아 2개씩, D+에 작은 혹 7개로 길이 맞춤 "
+        "(TI SPRAAR7 §2.3·2.4·3.2·3.3, SLLA414 §2.1). 다른 선과 0.5 이상 (Freerouting 금지 영역).",
+        "위 4키(AUX) 묶음: 윗면 → 밑면 (핀 바로 위 비아). 소켓 패드가 밑면이라 끝 비아가 없어지고, 윗면은 USB 쌍이 곧게 지나감.",
+        "포트 ESD (SRV05-4): 채널 재배정 (1 SCL · 3 SDA · 4 DET · 6 LED)과 포고 쪽으로 1.8mm 이동. 포고 → TVS 패드까지 "
+        "비아·분기 없는 밑면 직선 (TI SLVA680 §2). TVS GND·+5V 비아를 패드 바로 옆에.",
+        "바이패스 커패시터를 전원 핀 옆 1.2~1.7mm로: C4(U2), C20/C40(U10/U20), C22/C42(U11/U21), C23/C43(SY6280 OUT). "
+        "SY6280 VIN 입력 1µF 추가 C24/C44 (C15849, JLC 기본 부품) (TI SLVA959 §5.3.1).",
+        "비아가 납땜 패드 안에 들어가던 6곳(포고 GND 4, 택트 GND 2) 제거, 생성기에서 같은 넷 패드 안 비아 금지 + 최종 검사.",
+        "Pico TP2/TP3 도금 슬롯 1.5×2.4 → 1.2×2.4 (JLC: 슬롯 길이 ≥ 폭 × 2).",
+        "실크: 0.12 선 → 0.15, 1.0mm 미만 글자(Pico 핀 이름)는 Fab 층으로. 실크 간격 0.15, 실크 겹침 검사 켬 (경고).",
+        "Freerouting 실행 관리: 예상 시간 × 4 제한, 60초 정체 감지, 중단 시 진행도·실패 넷 보고 후 패스 절반·시간 2배로 재시도.",
+        "그대로 둔 것: USB 커넥터 쪽 ESD 부품(J1 탈출부 밑면에 자리가 없고 부품 추가 — 별도 결정), LED 데이터 층 전환 "
+        "(800kHz, 두 내층 모두 면 + 귀환 비아).",
+    ]),
+]
+
+
+def notes_tab(i):
+    return f'<button data-i="{i}">검토·변경 기록</button>'
+
+
+def notes_pane(i):
+    body = "".join(f"<h3>{html.escape(t)}</h3><ul>" + "".join(f"<li>{html.escape(x)}</li>" for x in items) + "</ul>"
+                   for t, items in NOTES)
+    return f'<section data-i="{i}" class="notes"><div style="padding:16px 24px;max-width:1100px">{body}</div></section>'
+
+
 def fp_tab(i):
     return f'<button data-i="{i}">풋프린트</button>'
 
@@ -78,8 +117,8 @@ def main():
         if pcb.exists():
             views = [("top", "윗면", "F.Cu,F.SilkS,F.Mask,Edge.Cuts", [])]
             if b == "main":
-                views += [("in1", "L2 GND", "In1.Cu,Edge.Cuts", []),
-                          ("in2", "L3 GND", "In2.Cu,Edge.Cuts", [])]
+                views += [("in1", "L2 GND 면", "In1.Cu,Edge.Cuts", []),
+                          ("in2", "L3 +5V 면", "In2.Cu,Edge.Cuts", [])]
             views.append(("bottom", "밑면 (아래에서 본 모습)", "B.Cu,B.SilkS,B.Mask,Edge.Cuts", ["--mirror"]))
             for suffix, side, layers, extra in views:
                 name = f"{pcb.stem}_{suffix}.svg"
@@ -126,7 +165,8 @@ document.querySelectorAll('header button').forEach(b=>b.onclick=()=>{{
  if(views[b.dataset.i])views[b.dataset.i]._fit();}});
 </script></body></html>"""
     index = OUT / "index.html"
-    page = page.replace("<!--FP_TAB-->", fp_tab(len(tabs))).replace("<!--FP_PANE-->", fp_pane(len(tabs)))
+    page = page.replace("<!--FP_TAB-->", fp_tab(len(tabs)) + notes_tab(len(tabs) + 1)).replace(
+        "<!--FP_PANE-->", fp_pane(len(tabs)) + notes_pane(len(tabs) + 1))
     index.write_text(page, encoding="utf-8")
     print(index)
     if "--open" in sys.argv:
