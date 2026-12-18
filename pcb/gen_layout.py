@@ -71,6 +71,9 @@ KEY_PCB_SCREWS = [(P.PANEL_X0 + px, P.MAIN_KEYS[0][1]) for px in P.BLACK_PX] + \
                  [(P.PANEL_X0 + px, P.AUX_KEYS[0][1]) for px in P.BLACK_PX]
 
 
+PCB_CLAMP_SCREWS = [(183.0, YC), (363.0, YC)]     # 포고 옆 PCB 볼트 (Ø3.4)
+
+
 def corner_points(x0, x1, inset=P.TOP_SCREW_INSET):
     return [(x0 + inset, inset), (x1 - inset, inset), (x0 + inset, P.DEPTH - inset), (x1 - inset, P.DEPTH - inset)]
 
@@ -614,7 +617,7 @@ def retrim_main():
 def main_holes():
     holes = []
     for x, y in KEY_BASE_SCREWS:      # ② 보스가 지나가는 자리. PCB 조임 자리는 볼트만 지나감 (밑판 기둥 ↔ 케이스 보스 사이에 낌)
-        holes.append((x, y, P.M3_HOLE if (x, y) in P.PCB_CLAMP_SCREWS else P.BASE_BOSS_D + 0.6))
+        holes.append((x, y, P.M3_HOLE if (x, y) in PCB_CLAMP_SCREWS else P.BASE_BOSS_D + 0.6))
     for x, y in corner_points(P.KEY_XA, P.KEY_XB):
         holes.append((x, y, P.CORNER_BOSS_D + 0.6))
     for jx in (P.JOINT_X, 2 * KEY_XC - P.JOINT_X):

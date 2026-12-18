@@ -2,11 +2,12 @@
 
 입력: 보드 형상 덤프 JSON (art.py), 출력: 금 아트(앞·뒤)와 실크 글자 배치 JSON.
  - 앞면 (A안): 왼쪽 턴테이블에서 번져 나오는 원반 홈 + 로고 (pcb/art_local/, git 제외: 없으면 로고 없이)
+   + Pico 오른쪽 "To." / "#"와 쓰는 밑줄 (2026-12-19, 예전에는 USB-C 양옆 흰 실크)
  - 뒷면: 깃허브 QR (금)
 금 아트는 '다른 넷 동박·패드·구멍·부품 자리·판 외곽에서 떨어진 GND 영역' 안으로 잘라 낸다.
 좌표: mm, y 위쪽 + (하우징 좌표, KiCad y = 300 − y).
 
-사용: uv run --with shapely --with qrcode python pcb/art_geom.py <dump.json> <out.json> [logo.json]
+사용: uv run --with shapely --with qrcode --with matplotlib python pcb/art_geom.py <dump.json> <out.json> [logo.json]
 """
 import json
 import math
@@ -16,6 +17,8 @@ import qrcode
 from shapely import affinity
 from shapely.geometry import LineString, Point, Polygon, box, mapping, shape
 from shapely.ops import unary_union
+
+from text_geom import text
 
 CLR = 0.5          # 금 ↔ 다른 넷 동박·구멍
 EDGE = 1.0         # 금 ↔ 판 외곽
@@ -78,9 +81,21 @@ def turntable_groove(avoid):
     return unary_union(g).difference(avoid)
 
 
-def qr(text, x0, y0, module):
+def name_fields():
+    """앞면 이름·번호 칸: 세리프 글자 + 쓰는 밑줄 (페인트마커). To.의 밑줄은 로고 글자 바닥(y 212.5)과 나란하다.
+    자리: Pico 오른쪽, 틀의 창 안 (x 303~354, y 177~226)에서 앞면 배선이 없는 곳.
+    # 줄은 기둥 구멍 (320, 190, Ø7.6) 바로 위까지 내렸다."""
+    x0, x1, h, line = 304.5, 350.5, 7.0, 0.7
+    g = []
+    for s, base in (("To.", 212.5), ("#", 195.2)):
+        shape_, w = text(s, h)
+        g += [affinity.translate(shape_, x0, base + h / 2), box(x0 + w + 2.0, base, x1, base + line)]
+    return unary_union(g)
+
+
+def qr(data, x0, y0, module):
     q = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M, border=0)
-    q.add_data(text)
+    q.add_data(data)
     q.make(fit=True)
     m = q.get_matrix()
     n = len(m)
@@ -101,8 +116,12 @@ def main():
         lost = logo.difference(front_ok).area
         if lost > 0.01:
             raise SystemExit(f"로고가 금지 영역에 {lost:.2f} mm² 걸림: 자리를 옮기세요")
+    fields = name_fields()
+    lost = fields.difference(front_ok).area
+    if lost > 0.01:
+        raise SystemExit(f"To./# 칸이 금지 영역에 {lost:.2f} mm² 걸림: 자리를 옮기세요")
     avoid = box(*logo.bounds).buffer(1.2) if logo is not None else Point(0, 0).buffer(0)
-    front = clean(unary_union([turntable_groove(avoid)] + ([logo] if logo is not None else [])), front_ok)
+    front = clean(unary_union([turntable_groove(avoid), fields] + ([logo] if logo is not None else [])), front_ok)
 
     # ---- 뒷면: 깃허브 QR (금). 밑에서 볼 때 바로 읽히게 좌우 뒤집어 둔다
     module = 0.5

@@ -122,6 +122,13 @@ def main():
     d = min(dist(p, u) for p in posts for u in under)
     ok(d >= 0.8, f"③ 받침 ↔ PCB 밑면 부품 최소 {d:.2f}")
 
+    for label, (x, y), b in (("메인", P.MAIN_KEYS[0], main_b[0]),):
+        worst = max(vol(b.moved(Location((0, 0, dz))), s) for dz in (0.0, 0.5, 1.5, 3.0, 6.0) for s in H.stab_housings(x, y))
+        ok(worst < TOL, f"{label} 버튼을 내리는 길 ↔ 스태빌: 겹침 {worst:.2f} mm³ (와이어·나사는 모델에 없음)")
+    # 정비: 틀을 수직으로 들 때 PCB 부품에 걸리지 않는가
+    worst = max(vol(case.moved(Location((0, 0, dz))), s) for dz in (2.0, 4.0, 8.0) for s in top_parts + [plate])
+    ok(worst < TOL, f"틀을 들어 올리는 길 ↔ PCB·Pico·USB-C: 겹침 {worst:.2f} mm³")
+
     print("3. 키 행정 · 걸쇠 · 나사")
     down = Location((0, 0, -P.MAX_TRAVEL))
     for label, (x, y), m in (("메인", P.MAIN_KEYS[0], True), ("보조", P.AUX_KEYS[0], False)):
@@ -140,6 +147,8 @@ def main():
         ok(hold >= 0.8 and strain < 2.0, f"{label} 걸쇠: 걸림 {hold:.1f}, 변형률 {strain:.1f}% (PA12 파단 20%)")
     tip3, nut3 = P.KEY_PCB_CB + P.BOLT_M3_SOCKET, P.Z_PCB1 + P.KEY_PCB_WASHER[1] + 2.4
     ok(nut3 - 0.01 <= tip3 < P.Z_CASE, f"③ 볼트 끝 {tip3:.1f} (너트 윗면 {nut3:.1f}, 상판 시트 {P.Z_CASE:.1f})")
+    stack = P.PCB_T * 0.10 + 0.2                 # PCB 두께 +10%, 밑판 받침 높이 오차
+    ok(P.LATCH_GAP_Z > stack, f"걸쇠 수직 여유 {P.LATCH_GAP_Z} > PCB·받침 오차 {stack:.2f}")
     z_under_head = P.Z_BASE - P.KEY_PCB_CB
     ok(z_under_head > 3, f"③ 머리 위 밑판 두께 {z_under_head:.1f}")
     print(f"  (볼록 껍질로 대신한 솔리드 {_cache.get('hull', 0)}개)")

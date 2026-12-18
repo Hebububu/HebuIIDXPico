@@ -1,6 +1,6 @@
 """메인 PCB 아트 (KiCad 동봉 Python으로 실행). route_main.py로 배선한 보드에 덧입힌다 (배선은 건드리지 않음).
 
-앞면 (A안, 검은 마스크 + ENIG 금): 왼쪽 턴테이블에서 번져 나오는 원반 홈 + beatmania IIDX 로고
+앞면 (A안, 검은 마스크 + ENIG 금): 왼쪽 턴테이블에서 번져 나오는 원반 홈 + beatmania IIDX 로고 + Pico 오른쪽 To. / # 칸
   로고는 pcb/art_local/beatmania_iidx_logo.json (git 제외, 공개 저장소에 올리지 않음). 없으면 로고 없이.
 뒷면: 깃허브 QR (금) + 실크 (제목·제작자·주소·기판 번호 칸·라이선스·상표·펌웨어·포고 배열·적층·JLC 번호 자리)
 
@@ -23,7 +23,7 @@ from pathlib import Path
 import pcbnew
 
 HERE = Path(__file__).parent
-PCB = HERE / "main" / "HebuIIDXPico_main.kicad_pcb"
+PCB = Path(os.environ.get("ART_PCB", HERE / "main" / "HebuIIDXPico_main.kicad_pcb"))      # ART_PCB: 사본에서 미리보기
 LOGO = HERE / "art_local" / "beatmania_iidx_logo.json"
 KY0 = 300.0
 MM = pcbnew.FromMM
@@ -291,15 +291,6 @@ def back_silk(a, qr):
         a.text(name, x, 203.6, h=1.2)
 
 
-def front_silk(a):
-    """앞면 위 띠 (USB-C 양옆, 부품·금 아트 없음): 왼쪽 'To.' + 이름 자리, 오른쪽 'No. #' + 번호 칸."""
-    F = pcbnew.F_SilkS
-    a.text("To.", 224.5, 264.0, h=2.8, layer=F)
-    a.line(229.5, 262.0, 260.5, 262.0, w=0.3, layer=F)           # 이름 밑줄 (위 15mm 빈 공간)
-    a.text("No. #", 293.5, 264.0, h=2.8, layer=F)
-    a.rect(300.5, 261.9, 320.5, 265.9, layer=F)                  # 기판 번호 쓰는 칸 (흰 실크)
-
-
 def small_board(name):
     """패드·센서 보드: 부품 번호만 세리프로 (금 아트 없음)."""
     path = HERE / name / f"HebuIIDXPico_{name}.kicad_pcb"
@@ -315,7 +306,7 @@ def small_board(name):
 def main():
     board = pcbnew.LoadBoard(str(PCB))
     remove_old(board)
-    out = run_uv("art_geom.py", dump(board), "qrcode", extra=[str(LOGO)] if LOGO.exists() else [])
+    out = run_uv("art_geom.py", dump(board), "qrcode", "matplotlib", extra=[str(LOGO)] if LOGO.exists() else [])
     if not LOGO.exists():
         print("로고 파일 없음 (pcb/art_local/beatmania_iidx_logo.json): 로고 없이 진행")
 
@@ -335,7 +326,6 @@ def main():
                 removed += 1
     info = out["info"]
     back_silk(a, (info["qr"][0], info["qr"][1], info["qr_size"]))
-    front_silk(a)
     print("세리프 부품 번호:", serif_refs(a, "main"))
     a.flush_text()
     board.BuildConnectivity()                    # 지운 비아·옛 아트를 연결 정보에서 빼야 채우기가 안전
