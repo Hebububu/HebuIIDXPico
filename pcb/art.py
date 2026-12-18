@@ -7,9 +7,13 @@
 금 아트 = GND 동박 구역(F/B.Cu, 금보다 0.15 넓게) + 같은 모양의 마스크 개방. 그 자리의 GND 비아는 뺀다.
 다시 실행하면 앞서 넣은 아트(그룹 'ART')를 지우고 새로 넣는다.
 
-사용: "%LOCALAPPDATA%\\Programs\\KiCad\\10.0\\bin\\python.exe" pcb/art.py
+실크 글자는 모두 세리프 (Arvo Bold, pcb/lib/fonts) 도형이다 (text_geom.py): KiCad 글꼴 설치가 필요 없다.
+
+사용: "%LOCALAPPDATA%\\Programs\\KiCad\\10.0\\bin\\python.exe" pcb/art.py [tt_pad tt_sensor]
+      (이름 없이 = 메인 PCB 아트, 이름을 주면 그 보드의 부품 번호만 세리프로)
 """
 import json
+import math
 import os
 import subprocess
 import sys
@@ -108,6 +112,21 @@ def polyset(geo, fracture=False):
     return ps
 
 
+def run_uv(script, data, *pkgs, extra=()):
+    """형상 계산 스크립트(shapely)를 uv Python으로 돌린다: data(JSON) → 결과(JSON)."""
+    with tempfile.TemporaryDirectory() as td:
+        i, o = Path(td) / "in.json", Path(td) / "out.json"
+        i.write_text(json.dumps(data), encoding="utf-8")
+        cmd = ["uv", "run", "--quiet"] + [x for p in ("shapely", *pkgs) for x in ("--with", p)]
+        r = subprocess.run(cmd + ["python", str(HERE / script), str(i), str(o), *extra],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if r.stdout.strip():
+            print(r.stdout.strip())
+        if r.returncode:
+            raise SystemExit(r.stderr.strip()[-800:])
+        return json.loads(o.read_text(encoding="utf-8"))
+
+
 def contains(geo_ps, pos, margin):
     return geo_ps.Collide(pcbnew.VECTOR2I(pos), MM(margin))
 
@@ -115,6 +134,7 @@ def contains(geo_ps, pos, margin):
 class Art:
     def __init__(self, board):
         self.b = board
+        self.texts = []
         self.group = pcbnew.PCB_GROUP(board)
         self.group.SetName("ART")
         board.Add(self.group)
@@ -140,29 +160,39 @@ class Art:
         z.SetOutline(outline)
         outline.thisown = False                  # SetOutline은 포인터를 가져간다: 파이썬이 지우면 죽음
         self.add(z)
+        self.polys(gold_geo, mask)
+
+    def polys(self, geo, layer):
         # gr_poly 하나는 외곽선 하나만 담는다: 구멍을 갈라 붙인(fracture) 조각마다 따로 만든다
-        ps = polyset(gold_geo, fracture=True)
+        ps = polyset(geo, fracture=True)
         for i in range(ps.OutlineCount()):
             one = pcbnew.SHAPE_POLY_SET()
             one.AddOutline(ps.Outline(i))
             s = pcbnew.PCB_SHAPE(self.b, pcbnew.SHAPE_T_POLY)
-            s.SetLayer(mask)
+            s.SetLayer(layer)
             s.SetFilled(True)
             s.SetWidth(0)
             s.SetPolyShape(one)
             self.add(s)
 
-    def text(self, s, x, y, h=1.0, th=0.15, layer=pcbnew.B_SilkS):
-        t = pcbnew.PCB_TEXT(self.b)
-        t.SetText(s)
-        t.SetLayer(layer)
-        t.SetTextSize(pcbnew.VECTOR2I(MM(h), MM(h)))
-        t.SetTextThickness(MM(th))
-        t.SetHorizJustify(pcbnew.GR_TEXT_H_ALIGN_CENTER)
-        t.SetVertJustify(pcbnew.GR_TEXT_V_ALIGN_CENTER)
-        t.SetMirrored(layer in (pcbnew.B_SilkS, pcbnew.B_Cu))   # 밑에서 바로 읽힘
-        t.SetPosition(V(x, y))
-        return self.add(t)
+    def text(self, s, x, y, h=1.2, layer=pcbnew.B_SilkS, angle=0.0):
+        """세리프 글자 (Arvo Bold, 가운데 정렬). flush_text()에서 한꺼번에 도형으로 바꾼다. h = 대문자 높이."""
+        self.texts.append((s, x, y, h, layer, angle))
+
+    def flush_text(self):
+        uniq = sorted({(s, h) for s, _, _, h, _, _ in self.texts})
+        geo = dict(zip(uniq, run_uv("text_geom.py", uniq, "matplotlib")))
+        for s, x, y, h, layer, angle in self.texts:
+            g, w = geo[(s, h)]
+            mir = -1 if layer == pcbnew.B_SilkS else 1               # 뒷면은 밑에서 바로 읽히게 뒤집음
+            c, n = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+            def move(q):
+                u, v = mir * (q[0] - w / 2), q[1]
+                return (x + u * c - v * n, y + u * n + v * c)
+            polys = g["coordinates"] if g["type"] == "MultiPolygon" else [g["coordinates"]]
+            self.polys({"type": "MultiPolygon", "coordinates": [[[move(q) for q in r] for r in p] for p in polys]},
+                       layer)
+        self.texts.clear()
 
     def line(self, x0, y0, x1, y1, w=0.15, layer=pcbnew.B_SilkS):
         s = pcbnew.PCB_SHAPE(self.b, pcbnew.SHAPE_T_SEGMENT)
@@ -182,17 +212,36 @@ class Art:
         return self.add(r)
 
 
-def hide_fields(board):
-    """부품 필드 중 참조 번호만 실크에 남긴다 (LCSC 번호 등이 밑면에 'C14663'처럼 찍히던 것)."""
+HIDE_REF = ("H", "FID")                       # 나사 구멍·피듀셜 (투명 케이스로 보임)
+HIDE_REFS = {"main": ("SW12", "SW13", "SW14")}   # 택트: BOOTSEL/GPIO 이름 실크가 대신함
+REF_SHIFT = {"tt_pad": {"J1": (2.5, 0.0), "J2": (0.0, 1.6)}}     # 나사 구멍·핀 번호 '8'과 겹치는 번호만 옮김 (mm)
+SILK = (pcbnew.F_SilkS, pcbnew.B_SilkS)
+
+
+def serif_refs(a, name):
+    """부품 번호를 세리프 도형으로 바꾼다. 필드는 모두 숨기고(자리는 그대로 남음) 그 자리에 그린다.
+    LCSC 번호 같은 다른 필드는 실크에 남기지 않는다."""
     n = 0
-    for fp in board.GetFootprints():
+    for fp in a.b.GetFootprints():
         ref = fp.GetReference()
-        # 나사 구멍·피듀셜 번호(투명 케이스로 보임)와 택트 번호(BOOTSEL/GPIO 이름 실크가 대신함)도 숨긴다
-        hide_ref = ref.startswith(("H", "FID")) or ref in ("SW12", "SW13", "SW14")
         for f in fp.GetFields():
-            if (not f.IsReference() or hide_ref) and f.IsVisible():
-                f.SetVisible(False)
-                n += 1
+            f.SetVisible(False)
+        f = fp.Reference()
+        if f.GetLayer() not in SILK or ref.startswith(HIDE_REF) or ref in HIDE_REFS.get(name, ()):
+            continue
+        q = f.GetPosition()
+        dx, dy = REF_SHIFT.get(name, {}).get(ref, (0.0, 0.0))
+        a.text(ref, pcbnew.ToMM(q.x) + dx, KY0 - pcbnew.ToMM(q.y) + dy, h=1.0, layer=f.GetLayer(),
+               angle=f.GetDrawRotation().AsDegrees())
+        n += 1
+        # 풋프린트에 그려진 핀 번호(패드 보드 J1 '1'·'8'): 원본은 Fab 층으로 옮겨 두고 세리프로 그린다
+        for g in fp.GraphicalItems():
+            if g.GetClass() == "PCB_TEXT" and g.GetText().isdigit():
+                front = not fp.IsFlipped()
+                g.SetLayer(pcbnew.F_Fab if front else pcbnew.B_Fab)
+                q = g.GetPosition()
+                a.text(g.GetText(), pcbnew.ToMM(q.x), KY0 - pcbnew.ToMM(q.y), h=1.0, layer=SILK[0 if front else 1],
+                       angle=g.GetDrawRotation().AsDegrees())
     return n
 
 
@@ -207,57 +256,66 @@ def remove_old(board):
             board.Delete(g)
 
 
-# ------------------------------------------------------------------ 뒷면 실크 (밑에서 볼 때 바로 읽힘, 좌표는 윗면 기준)
+# ------------------------------------------------------------------ 실크 글 (좌표는 윗면 기준)
 def back_silk(a, qr):
     """밑면 실크. 밑에서 보면 좌우가 뒤집히므로 '왼쪽에 놓일 것'은 윗면 좌표의 큰 x 쪽에 둔다."""
-    # 위 왼쪽 띠 (x 221~262, 부품 없음): 'To.' + 이름 쓸 자리 (페인트마커). 밑에서 보면 띠의 오른쪽 끝
-    a.text("To.", 257.0, 274.0, h=2.5, th=0.35)
+    # 위 띠 한쪽 (x 221~262, 부품 없음): 'To.' + 이름 쓸 자리 (페인트마커)
+    a.text("To.", 257.0, 274.0, h=2.8)
     a.line(223.0, 262.0, 254.0, 262.0, w=0.3)                    # 이름 밑줄 (위 13mm 빈 공간)
-    # 위 오른쪽 띠 (x 289~327, J1·C1/C2 오른쪽): 제목·제작자·주소·기판 번호
+    # 위 띠 다른 쪽 (x 289~327, J1·C1/C2 옆): 제목·제작자·주소·기판 번호
     cx = 308.0
-    a.text("HebuIIDXPico", cx, 277.0, h=3.0, th=0.45)
-    a.text("KEY UNIT MAIN BOARD  -  REV A  -  2026.12", cx, 273.3, h=1.0)
-    a.text("Designed by Hebububu", cx, 270.0, h=1.2, th=0.18)
-    a.text("github.com/Hebububu/HebuIIDXPico", cx, 267.4, h=1.0)
-    a.text("No. #", cx + 9.0, 262.0, h=1.6, th=0.25)              # 밑에서 '[No. #] [칸]'
-    a.rect(cx - 10.5, 260.4, cx + 5.5, 263.6)                    # 기판 번호 쓰는 칸 (흰 실크)
-    # Pico 밑 왼쪽 (x 236~268): 라이선스·상표 + JLC 주문 번호 자리
-    lx = 252.0
-    for i, (s, h) in enumerate([("LICENSE", 1.2), ("Based on iidx_pico by whowechina", 1.0),
-                                ("github.com/whowechina/iidx_pico", 1.0), ("CC BY-NC 4.0", 1.0),
-                                ("Non-commercial use only. Not for sale.", 1.0), ("", 1.0),
-                                ("beatmania IIDX is a trademark of", 1.0), ("Konami Amusement. Fan-made,", 1.0),
-                                ("not affiliated with Konami.", 1.0)]):
-        if s:
-            a.text(s, lx, 198.0 - i * 2.4, h=h, th=0.18 if h > 1.0 else 0.15)
-    # 택트 이름 (밑판 누름 구멍과 같은 자리)
-    for name, x in (("BOOTSEL", 316.0), ("GPIO1", 308.0), ("GPIO0", 300.0)):
-        a.text(name, x, 203.6, h=1.0)
-    # Pico 밑 오른쪽: QR (금, art_geom) + 아래 펌웨어·포고·적층
+    a.text("HebuIIDXPico", cx, 274.0, h=3.2)
+    a.text("KEY UNIT MAIN BOARD - REV A - 2026.12", cx, 270.2, h=1.1)
+    a.text("Designed by Hebububu", cx, 267.2, h=1.5)
+    a.text("github.com/Hebububu/HebuIIDXPico", cx, 264.4, h=1.2)
+    a.text("No. #", cx + 9.5, 259.0, h=2.0)                       # 밑에서 '[No. #] [칸]'
+    a.rect(cx - 10.5, 257.4, cx + 5.0, 260.6)                    # 기판 번호 쓰는 칸 (흰 실크)
+    # Pico 옆 빈 곳 (밑에서 볼 때 오른쪽, x 198~228): 라이선스·상표 → QR (금, art_geom) → 펌웨어·포고·적층을 한 줄로 쌓는다
     qx, qy, qs = qr
     rx = qx + qs / 2
-    a.text("SOURCE / DOCS", rx, qy - 3.6, h=1.0)                  # QR 여백(4칸 = 2mm) 아래
+    y = qy + qs + 23.2                                           # 마지막 줄이 QR 금 테두리 위 1.6mm
+    for s, h, step in [("LICENSE", 1.5, 2.4), ("Based on iidx_pico by whowechina", 1.2, 2.2),
+                       ("github.com/whowechina/iidx_pico", 1.2, 2.2), ("CC BY-NC 4.0", 1.2, 2.2),
+                       ("Non-commercial use only.", 1.2, 2.2), ("Not for sale.", 1.2, 3.4),
+                       ("beatmania IIDX is a trademark of", 1.2, 2.2), ("Konami Amusement. Fan-made,", 1.2, 2.2),
+                       ("not affiliated with Konami.", 1.2, 0.0)]:
+        a.text(s, rx, y, h=h)
+        y -= step
+    a.text("SOURCE / DOCS", rx, qy - 3.6, h=1.2)                  # QR 여백(4칸 = 2mm) 아래
     for i, s in enumerate(["FIRMWARE: hold BOOTSEL, plug USB,", "copy .uf2 to RPI-RP2",
                            "POGO 1-8: GND LED GND SCL", "SDA DET 5V 5V",
                            "4L 1.6 JLC04161H-7628 ENIG"]):
-        a.text(s, rx, qy - 6.2 - i * 2.2, h=1.0)
+        a.text(s, rx, qy - 6.2 - i * 2.2, h=1.2)
+    # 택트 이름 (밑판 누름 구멍과 같은 자리)
+    for name, x in (("BOOTSEL", 316.0), ("GPIO1", 308.0), ("GPIO0", 300.0)):
+        a.text(name, x, 203.6, h=1.2)
+
+
+def front_silk(a):
+    """앞면 위 띠 (USB-C 양옆, 부품·금 아트 없음): 왼쪽 'To.' + 이름 자리, 오른쪽 'No. #' + 번호 칸."""
+    F = pcbnew.F_SilkS
+    a.text("To.", 224.5, 264.0, h=2.8, layer=F)
+    a.line(229.5, 262.0, 260.5, 262.0, w=0.3, layer=F)           # 이름 밑줄 (위 15mm 빈 공간)
+    a.text("No. #", 293.5, 264.0, h=2.8, layer=F)
+    a.rect(300.5, 261.9, 320.5, 265.9, layer=F)                  # 기판 번호 쓰는 칸 (흰 실크)
+
+
+def small_board(name):
+    """패드·센서 보드: 부품 번호만 세리프로 (금 아트 없음)."""
+    path = HERE / name / f"HebuIIDXPico_{name}.kicad_pcb"
+    board = pcbnew.LoadBoard(str(path))
+    remove_old(board)
+    a = Art(board)
+    n = serif_refs(a, name)
+    a.flush_text()
+    pcbnew.SaveBoard(str(path), board)
+    print(f"{name}: 세리프 부품 번호 {n}개")
 
 
 def main():
     board = pcbnew.LoadBoard(str(PCB))
     remove_old(board)
-    print("숨긴 부품 필드:", hide_fields(board))
-    D = dump(board)
-    with tempfile.TemporaryDirectory() as td:
-        dj, oj = Path(td) / "dump.json", Path(td) / "art.json"
-        dj.write_text(json.dumps(D), encoding="utf-8")
-        cmd = ["uv", "run", "--quiet", "--with", "shapely", "--with", "qrcode", "python",
-               str(HERE / "art_geom.py"), str(dj), str(oj)] + ([str(LOGO)] if LOGO.exists() else [])
-        r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
-        print(r.stdout.strip())
-        if r.returncode:
-            raise SystemExit(r.stderr.strip()[-800:])
-        out = json.loads(oj.read_text(encoding="utf-8"))
+    out = run_uv("art_geom.py", dump(board), "qrcode", extra=[str(LOGO)] if LOGO.exists() else [])
     if not LOGO.exists():
         print("로고 파일 없음 (pcb/art_local/beatmania_iidx_logo.json): 로고 없이 진행")
 
@@ -277,6 +335,9 @@ def main():
                 removed += 1
     info = out["info"]
     back_silk(a, (info["qr"][0], info["qr"][1], info["qr_size"]))
+    front_silk(a)
+    print("세리프 부품 번호:", serif_refs(a, "main"))
+    a.flush_text()
     board.BuildConnectivity()                    # 지운 비아·옛 아트를 연결 정보에서 빼야 채우기가 안전
     pcbnew.ZONE_FILLER(board).Fill(board.Zones())
     pcbnew.SaveBoard(str(PCB), board)
@@ -287,4 +348,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if len(sys.argv) > 1:
+        for board_name in sys.argv[1:]:
+            small_board(board_name)
+    else:
+        main()

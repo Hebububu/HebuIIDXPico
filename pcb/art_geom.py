@@ -107,8 +107,8 @@ def main():
     # ---- 뒷면: 깃허브 QR (금). 밑에서 볼 때 바로 읽히게 좌우 뒤집어 둔다
     module = 0.5
     code, size = qr(GITHUB, 0.0, 0.0, module)
-    # Pico 오른쪽 밑면 (부품 없는 곳, 보스 구멍 (320, 190) 오른쪽). USB-C·C1/C2 옆은 땜납이 금(GND)으로 번질 위험
-    qx, qy = 329.0, 184.5
+    # Pico 옆 밑면 (부품 없는 곳, KEY_LED_D7 배선 x 202.56과 보스 구멍 (230, 190) 사이). USB-C·C1/C2 옆은 땜납이 금(GND)으로 번질 위험
+    qx, qy = 205.6, 179.0
     code = affinity.translate(affinity.scale(code, -1, 1, origin=(size / 2, 0)), qx, qy)
     # 표준 극성 (밝은 바탕 + 어두운 점): 금 사각형에서 점을 검게 뺀다. 반전 QR은 일부 카메라가 못 읽는다
     quiet = box(qx - 4 * module, qy - 4 * module, qx + size + 4 * module, qy + size + 4 * module)   # 표준 여백 4칸
