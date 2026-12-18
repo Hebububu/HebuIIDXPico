@@ -64,7 +64,7 @@ def joint(x):
 
 KEY_BASE_SCREWS = [(183.0, 40.0), (183.0, YC), (183.0, P.DEPTH - 40), (363.0, 40.0), (363.0, YC),
                    (363.0, P.DEPTH - 40), (230.0, 20.0), (320.0, 20.0), (230.0, 190.0), (320.0, 190.0),
-                   (215.0, 270.0)]                         # cad/housing.py KEY_BASE_SCREWS
+                   (215.0, 270.0), (331.0, 270.0)]         # cad/housing.py KEY_BASE_SCREWS
 KEY_PCB_SCREWS = [(P.PANEL_X0 + px, P.MAIN_KEYS[0][1]) for px in P.BLACK_PX] + \
                  [(P.PANEL_X0 + px, P.AUX_KEYS[0][1]) for px in P.BLACK_PX]
 
@@ -470,6 +470,7 @@ def main_board():
     b.place("R2", P.USB_X - 5.0, 271.0, rot=90, back=True)  # CC2
     b.place("C1", P.USB_X + 10.0, 273.0, rot=90, back=True)
     b.place("C2", P.USB_X + 13.5, 273.0, rot=90, back=True)
+    b.place("U3", P.USB_X + 0.4, 264.0, rot=270, back=True)  # USB ESD: D+/D−가 밑면 구간에서 패드를 곧게 지나감
     b.place("C3", 302.0, py - 14.0, rot=90, back=True)       # +3V3: 모듈 오른쪽 아래 (밑면 키 다발 자리를 비움)
     tact_ref = {"BOOTSEL": "SW14", "GPIO1": "SW12", "GPIO0": "SW13"}
     for name, x, y in P.TACTS:

@@ -186,7 +186,6 @@ def track_len(pts):
 def usb(o):
     j = KY0 - 25.7                                   # J1 신호 패드 줄 (y 274.3)
     dn1, dp1 = (274.76, KY0 - 24.16), (273.54, KY0 - 28.26)
-    dp2, dn2 = (272.9, 268.8), (273.9, 268.8)        # 쌍 비아 (간격 1.0): D+ 서쪽, D− 동쪽
     # J1 탈출: D− 5·7번은 패드 위(가장자리 쪽)에서, D+ 6·8번은 패드 아래에서 잇는다
     dn_f = [[(272.75, j), (272.75, KY0 - 24.67), (273.75, KY0 - 24.67)], [(273.75, j), (273.75, KY0 - 24.67)],
             [(273.75, KY0 - 24.67), (274.26, KY0 - 24.16), dn1]]
@@ -197,38 +196,65 @@ def usb(o):
             o.track(net, F, s, w=USB_NECK)
     o.via("/USB_DN", dn1)
     o.via("/USB_DP", dp1)
-    o.track("/USB_DN", B, [dn1, dn2])
-    o.track("/USB_DP", B, [dp1, dp2])
+    # 밑면 구간에 ESD (U3 SRV05-4, gen_layout): 선마다 두 I/O 패드를 곧게 지나간다 (D+ 1·6, D− 3·4).
+    # 클램프가 신호 길 위에 있어 가지(스텁)가 없다 (TI SLVA680 §2.2 흐름 통과). GND 핀 2·+5V 핀 5는 두 선 사이로 비아.
+    u3 = {q.GetNumber(): q.GetPosition() for q in o.b.FindFootprintByReference("U3").Pads()}
+    xy = {k: (pcbnew.ToMM(v.x), KY0 - pcbnew.ToMM(v.y)) for k, v in u3.items()}
+    xp, xn = xy["1"][0], xy["3"][0]                   # D+ 서쪽 (272.45), D− 동쪽 (274.35)
+    assert abs(xy["6"][0] - xp) < 1e-3 and abs(xy["4"][0] - xn) < 1e-3 and xp < xn, xy
+    y_bot = min(xy["4"][1], xy["6"][1])
+    dp2, dn2 = (xp, y_bot - 2.45), (xn, y_bot - 2.45)  # 쌍 비아 (윗면으로), +5V 비아에서 0.6 이상
+    w_b = 0.25
+    o.track("/USB_DP", B, [dp1, (xp, dp1[1] - (dp1[0] - xp)), dp2], w=w_b)
+    o.track("/USB_DN", B, [dn1, (xn, dn1[1] - (dn1[0] - xn)), dn2], w=w_b)
     o.via("/USB_DN", dn2)
     o.via("/USB_DP", dp2)
+    xg, yg = xy["2"]
+    o.track("GND", B, [(xg, yg), (xg, yg + 1.6)], w=0.4)
+    o.via("GND", (xg, yg + 1.6))
+    xv, yv = xy["5"]
+    o.track("+5V", B, [(xv, yv), (xv, yv - 1.6)], w=0.4)
+    o.via("+5V", (xv, yv - 1.6))
     # 윗면 쌍: 가운데 선 → 양쪽 ±(폭+간격)/2. 진행 방향 왼쪽 = D−, 오른쪽 = D+ → Pico 끝에서 D+가 북쪽(TP3)
     h = (USB_W + USB_GAP) / 2
+    cx0 = (xp + xn) / 2
+    y0 = dp2[1] - (xn - xp) / 2 + h                   # 쌍 비아에서 45°로 모여 간격 0.5
     # x 280: H5 나사 구멍(273.05, 242.4, Ø3.2)과 AUX3 스위치 구멍(왼쪽 끝 287.2) 사이 가운데
-    center = [(273.4, 268.55), (273.4, 265.0), (280.0, 258.4), (280.0, 212.0), (283.0, 209.0), (298.5, 209.0),
-              (301.5, 206.0), (301.5, 192.0)]
-    # Pico 끝: 쌍을 풀어 TP3(D+, y 191.3)·TP2(D−, y 188.7) 패드 가운데로
-    dn = [dn2] + offset_path(center, h) + [(301.75, 190.0), (300.75, 189.0), (299.0, 189.0)]
-    dp_off = offset_path(center, -h)
-    # 길이 맞춤: D−가 J1 탈출(밑면 구간)에서 약 6.15mm 길다 → D+(서쪽 선)에 작은 혹 7개 (폭 1.0, 혹마다 +0.83).
-    # TI SPRAAR7 §3.3: 짧은 선에, 어긋남이 생긴 쪽(커넥터)에 가깝게. x 280 직선 구간 위쪽.
-    a, f, gap, x = 1.0, 0.6, 1.0, dp_off[2][0]
+    center = [(cx0, y0), (cx0, y0 - 1.5), (280.0, y0 - 1.5 - (280.0 - cx0)), (280.0, 212.0), (283.0, 209.0),
+              (298.5, 209.0), (301.5, 206.0), (301.5, 192.0)]
+    dn_off, dp_off = offset_path(center, h), offset_path(center, -h)
+    dn_end = [(301.75, 190.0), (300.75, 189.0), (299.0, 189.0)]          # TP2 = D− (y 188.7)
+    dp_end = [(300.25, 191.0), (299.0, 191.0)]                           # TP3 = D+ (y 191.3)
+    # 길이 맞춤 (TI SPRAAR7 §3.3): J1 5·6번 핀 방향 길이를 계산해 짧은 선에 작은 혹 (폭 1.0, 혹마다 +0.83)
+    # x 280 직선 구간 위쪽, 어긋남이 생기는 커넥터 쪽에 가깝게
+    leg_dn = [(273.75, j), (273.75, KY0 - 24.67), (274.26, KY0 - 24.16), dn1, (xn, dn1[1] - (dn1[0] - xn)), dn2] \
+        + dn_off + dn_end
+    leg_dp = [(273.25, j), (273.25, KY0 - 27.97), dp1, (xp, dp1[1] - (dp1[0] - xp)), dp2] + dp_off + dp_end
+    diff = track_len(leg_dn) - track_len(leg_dp)
+    a, f, gap = 1.0, 0.6, 1.0
+    gain = 2 * a * (math.sqrt(2) - 1)
+    n = max(0, round(diff / gain))
+    x = dp_off[2][0] if diff > 0 else dn_off[2][0]
+    side = -1 if diff > 0 else 1                      # 바깥쪽으로: D+는 서쪽, D−는 동쪽
     bumps = []
-    for k in range(7):
-        y0 = 256.0 - k * (2 * a + f + gap)
-        bumps += [(x, y0), (x - a, y0 - a), (x - a, y0 - a - f), (x, y0 - 2 * a - f)]
-    dp = [dp2] + dp_off[:3] + bumps + dp_off[3:] + [(300.25, 191.0), (299.0, 191.0)]
+    ytop = dp_off[2][1] - 2.0
+    for k in range(n):
+        yb = ytop - k * (2 * a + f + gap)
+        bumps += [(x, yb), (x + side * a, yb - a), (x + side * a, yb - a - f), (x, yb - 2 * a - f)]
+    assert not bumps or bumps[-1][1] > 214.0, "혹이 x 280 직선 구간을 넘음"
+    if diff > 0:
+        dp_off = dp_off[:3] + bumps + dp_off[3:]
+    else:
+        dn_off = dn_off[:3] + bumps + dn_off[3:]
+    dn = [dn2] + dn_off + dn_end
+    dp = [dp2] + dp_off + dp_end
     o.track("/USB_DN", F, dn, w=USB_W)
     o.track("/USB_DP", F, dp, w=USB_W)
-    # CC1: D− 밑면 구간을 피해 VBUS 비아 아래로 빼서 R1 쪽 비아까지 (나머지는 Freerouting)
+    # CC1: D− 밑면 구간을 피해 VBUS 비아 아래로 빼서 R1 쪽 비아까지
     o.track("/CC1", F, [(274.25, j), (274.25, 270.2), (276.6, 270.2)])
     o.via("/CC1", (276.6, 270.2))
     o.track("/CC1", B, [(276.6, 270.2), (278.0, 270.18)])          # R1 1번 패드
-    L = {}
-    for net in ("/USB_DN", "/USB_DP"):
-        L[net] = sum(pcbnew.ToMM(t.GetLength()) for t in o.items
-                     if t.GetClass() != "PCB_VIA" and t.GetNetname() == net)
-    print(f"USB 쌍: D− {L['/USB_DN']:.2f} / D+ {L['/USB_DP']:.2f} mm (차 {abs(L['/USB_DN'] - L['/USB_DP']):.2f}, "
-          f"J1 겹친 핀 가지 포함)")
+    print(f"USB 쌍: 길이 차 {diff:+.2f}mm → 혹 {n}개 (남는 차 {abs(diff) - n * gain:.2f}mm)")
 
 
 def tvs(o):

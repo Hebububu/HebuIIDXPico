@@ -93,7 +93,12 @@ def main_board():
                                                  R("R1", "5.1k", "CC1", "GND", "R5k1"),
                                                  R("R2", "5.1k", "CC2", "GND", "R5k1"),
                                                  C("C1", "22uF", "+5V"), C("C2", "100nF", "+5V"),
-                                                 C("C3", "10uF", "+3V3")], cols=3,
+                                                 C("C3", "10uF", "+3V3"),
+                                                 # USB ESD: J1 바로 뒤 밑면. 선마다 I/O 두 핀을 지나가게(흐름 통과) 묶는다:
+                                                 # D+ = 1·6, D− = 3·4 → 쌍이 패키지를 곧게 지나며 가지 없이 클램프
+                                                 Part("U3", "Power_Protection:SRV05-4", "SRV05-4", FP_SOT6,
+                                                      {"1": "USB_DP", "6": "USB_DP", "3": "USB_DN", "4": "USB_DN",
+                                                       "2": "GND", "5": "+5V"}, LCSC["tvs"])], cols=3,
                         note="USB VBUS = +5V (키 LED·턴테이블 전원은 Pico 다이오드를 거치지 않음). "
                              "D+/D- 는 Pico 밑면 TP2/TP3로 (원작과 같음), BOOTSEL은 TP6 관통 패드.\n"
                              "GPIO 18~21은 비워 둔다: 원작 펌웨어는 Hall 보드로 판단하면 이 핀을 출력으로 구동한다."))
