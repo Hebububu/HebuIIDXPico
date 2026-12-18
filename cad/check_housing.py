@@ -1,0 +1,151 @@
+"""하우징 형상 검사: 주문 전에 반드시 통과해야 한다 (is_valid·watertight로는 떠 있는 조각을 찾지 못한다).
+
+ 1. 출력·가공 부품마다 솔리드 1개, 유닛 외곽(모서리 R) 밖으로 나온 곳 없음
+ 2. 부품끼리 간섭 0, 정해 둔 최소 틈
+ 3. 키를 끝까지 눌렀을 때 간섭 0, 걸쇠 걸림·변형률, 나사 끝·물림
+교차 부피·틈은 삼각형 메시(manifold3d)로 계산한다: 맞닿은 면의 오차를 빼려고 0.3 mm³까지는 겹침으로 보지 않는다.
+실행: uv run --with manifold3d python cad/check_housing.py      (실패가 있으면 종료 코드 1)
+"""
+from __future__ import annotations
+
+import sys
+
+import numpy as np
+from build123d import Location
+from manifold3d import Error, Manifold, Mesh
+
+import housing as H
+import params as P
+
+fails = []
+
+
+def ok(cond, text):
+    print(("  통과  " if cond else "✗ 실패  ") + text)
+    if not cond:
+        fails.append(text)
+
+
+TOL = 0.3           # mm³
+_cache = {}
+
+
+def mesh(shape):
+    """build123d 모양 → Manifold 목록 (솔리드마다 하나). 닫히지 않은 구매 부품 모델은 볼록 껍질로 대신한다."""
+    if id(shape) not in _cache:
+        out = []
+        for s in shape.solids():
+            v, f = s.tessellate(0.02, 0.2)
+            pts = np.array([(p.X, p.Y, p.Z) for p in v])
+            _, first, idx = np.unique(np.round(pts, 4), axis=0, return_index=True, return_inverse=True)   # 면마다 따로인 꼭짓점 합치기
+            tri = idx.reshape(-1)[np.array(f)]
+            tri = tri[(tri[:, 0] != tri[:, 1]) & (tri[:, 1] != tri[:, 2]) & (tri[:, 0] != tri[:, 2])]
+            pts = pts[first].astype(np.float32)
+            m = Manifold(Mesh(vert_properties=np.ascontiguousarray(pts), tri_verts=np.ascontiguousarray(tri.astype(np.uint32))))
+            if m.status() != Error.NoError or m.volume() <= 0:
+                _cache['hull'] = _cache.get('hull', 0) + 1
+                m = Manifold.hull_points(pts)
+            out.append(m)
+        _cache[id(shape)] = (shape, out)
+    return _cache[id(shape)][1]
+
+
+def _apart(a, b, gap=0.0):
+    p, q = a.bounding_box(), b.bounding_box()
+    return any(p[k] >= q[k + 3] + gap or q[k] >= p[k + 3] + gap for k in range(3))
+
+
+def vol(a, b):
+    return sum((m ^ n).volume() for m in mesh(a) for n in mesh(b) if not _apart(m, n))
+
+
+def dist(a, b, reach=20.0):
+    return min([m.min_gap(n, reach) for m in mesh(a) for n in mesh(b) if not _apart(m, n, reach)], default=reach)
+
+
+def outside(shape, x0, x1, square_right=False):
+    r = shape - H.footprint(x0, x1, -10, 100, square_right=square_right)
+    return sum(s.volume for s in r.solids()) if r else 0.0
+
+
+def main():
+    base, case, filler = H.key_base(), H.key_case(), H.key_end_filler()
+    bm, ba = H.button(0, 0), H.button(0, 0, False)
+    main_b = [H.button(x, y) for x, y in P.MAIN_KEYS]
+    aux_b = [H.button(x, y, False) for x, y in P.AUX_KEYS]
+    buttons = main_b + aux_b
+    top = H.top_plate(P.KEY_XA, P.KEY_XB, H.key_top_holes(P.Z_CASE - 1, P.Z_TOP + 1), P.KEY_TOP_BOLT_HOLE)
+    sheet = H.skin(P.KEY_XA, P.KEY_XB, H.key_top_holes(P.Z_CASE - 1, P.Z_TOP + 1, skin_sheet=True))
+    tt_base, tt_case = H.tt_base(), H.tt_case()
+
+    print("1. 한 덩어리 · 외곽")
+    for name, s in (("키 밑판", base), ("키 틀", case), ("빈 끝 받침", filler), ("버튼 메인", bm), ("버튼 보조", ba), ("키 상판", top),
+                    ("투명 시트", sheet), ("턴테이블 밑판", tt_base), ("턴테이블 케이스", tt_case), ("받침 선반", H.tt_ring()), ("받침 기둥", H.tt_hub()),
+                    ("키캡", H.keycap(0, 0, *P.CAP, stabs=True)), ("보조 키캡", H.keycap(0, 0, P.AUX_CAP, P.AUX_CAP))):
+        ok(len(s.solids()) == 1 and s.is_valid, f"{name}: 솔리드 {len(s.solids())}개, {s.volume / 1000:.1f} cm³")
+    for name, s, x0, x1 in (("키 밑판", base, P.KEY_XA, P.KEY_XB), ("키 틀", case, P.KEY_XA, P.KEY_XB), ("키 상판", top, P.KEY_XA, P.KEY_XB),
+                            ("턴테이블 케이스", tt_case, P.TT_X0, P.TT_X1)):
+        ok(outside(s, x0, x1) < 0.01, f"{name}: 외곽 밖 {outside(s, x0, x1):.2f} mm³")
+
+    print("2. 간섭 · 틈")
+    pcb = dict(H.key_pcb_parts())
+    plate = pcb["판"]
+    top_parts = [pcb[k] for k in ("Pico", "USB-C")]
+    under = [v for k, v in pcb.items() if k in ("핫스왑 소켓", "키 LED SK6812MINI-E ×11", "택트 스위치 ×3", "PCB 밑면 수동 부품·IC", "포고 2x8 ×2")]
+    hard = {}
+    for name, shape, *_ in H.key_hardware():
+        hard[name] = shape
+    pairs = [("틀 ↔ 밑판", case, base), ("틀 ↔ PCB", case, plate), ("밑판 ↔ PCB", base, plate), ("틀 ↔ 상판", case, top),
+             ("빈 끝 받침 ↔ 밑판", filler, base), ("빈 끝 받침 ↔ 틀", filler, case)]
+    for n, a, b in pairs:
+        ok(vol(a, b) < TOL, f"{n}: 겹침 {vol(a, b):.2f} mm³")
+    for label, solids in (("틀", case), ("밑판", base)):
+        v = sum(vol(solids, p) for p in under + top_parts)
+        ok(v < TOL, f"{label} ↔ PCB 부품: 겹침 {v:.2f} mm³")
+    for n, others in (("PCB", [plate]), ("상판", [top]), ("투명 시트", [sheet]), ("틀", [case]), ("밑판", [base]), ("Pico·USB-C", top_parts)):
+        v = max(vol(b, o) for b in buttons for o in others)
+        ok(v < TOL, f"버튼 ×11 ↔ {n}: 겹침 {v:.2f} mm³")
+    ok(all(dist(buttons[i], buttons[j]) > 1 for i in range(11) for j in range(i)), "버튼끼리 1mm 이상")
+    for n in [k for k in hard if k.startswith(("②", "③", "①"))]:
+        for label, group in (("버튼", buttons), ("PCB 부품", under + top_parts)):
+            v = sum(vol(hard[n], s) for s in group)
+            ok(v < TOL, f"{n} ↔ {label}: 겹침 {v:.2f} mm³")
+        body = {"틀": case, "밑판": base, "PCB": plate, "상판": top}
+        bad = {k: round(vol(hard[n], s), 2) for k, s in body.items() if vol(hard[n], s) > TOL}
+        ok(not bad or n.startswith("① 인서트") is True and set(bad) <= {"틀"}, f"{n} ↔ 몸체: 겹침 {bad or 0}")
+    gap = min(dist(case, b) for b in buttons)
+    ok(gap >= 1.5, f"틀의 창 ↔ 버튼(걸쇠 포함) 최소 {gap:.2f}")
+    win = H.key_window(P.Z_CASE - 1, P.Z_CASE)
+    wall = min(dist(H.nut_pocket_from_top(x, y, H.KEY_NUT_Z), win) for x, y in H.KEY_BASE_SCREWS)
+    ok(wall >= 1.5, f"틀의 창 ↔ ② 너트 포켓 벽 최소 {wall:.2f}")
+    posts = [H.cyl(x, y, P.KEY_PCB_POST_D, P.Z_BASE, P.Z_PCB0) for x, y in H.KEY_PCB_SCREWS]
+    d = min(dist(p, u) for p in posts for u in under)
+    ok(d >= 0.8, f"③ 받침 ↔ PCB 밑면 부품 최소 {d:.2f}")
+
+    print("3. 키 행정 · 걸쇠 · 나사")
+    down = Location((0, 0, -P.MAX_TRAVEL))
+    for label, (x, y), m in (("메인", P.MAIN_KEYS[0], True), ("보조", P.AUX_KEYS[0], False)):
+        cap = H.keycap(x, y, *(P.CAP if m else (P.AUX_CAP, P.AUX_CAP)), stabs=m)
+        b = H.button(x, y, m)
+        sw = H.mx_switch(x, y, travel=P.MAX_TRAVEL)
+        others = [b, sw] + (H.stab_housings(x, y) if m else [])
+        low = cap.moved(down)
+        v = sum(vol(low, o) for o in others)
+        gap = dist(cap, b)
+        ok(v < TOL and gap > 0.5, f"{label} 키캡: 끝까지 눌러 겹침 {v:.2f}, 버튼과 틈 {gap:.2f}")
+        ok(vol(b, sw) < 25, f"{label} 스위치 ↔ 버튼 턱 겹침 {vol(b, sw):.1f} mm³ (걸쇠 물림)")
+        root, tip, lw = P.LATCH_ARM["main" if m else "aux"]
+        arm, hold = tip - 0.4 - lw / 2 - root, P.LATCH_OUT - P.BTN_HOLE_CLR
+        strain = 150 * P.BTN_WALL * hold / (arm - lw / 2) ** 2
+        ok(hold >= 0.8 and strain < 2.0, f"{label} 걸쇠: 걸림 {hold:.1f}, 변형률 {strain:.1f}% (PA12 파단 20%)")
+    tip3, nut3 = P.KEY_PCB_CB + P.BOLT_M3_SOCKET, P.Z_PCB1 + P.KEY_PCB_WASHER[1] + 2.4
+    ok(nut3 - 0.01 <= tip3 < P.Z_CASE, f"③ 볼트 끝 {tip3:.1f} (너트 윗면 {nut3:.1f}, 상판 시트 {P.Z_CASE:.1f})")
+    z_under_head = P.Z_BASE - P.KEY_PCB_CB
+    ok(z_under_head > 3, f"③ 머리 위 밑판 두께 {z_under_head:.1f}")
+    print(f"  (볼록 껍질로 대신한 솔리드 {_cache.get('hull', 0)}개)")
+    print(f"\n실패 {len(fails)}건" if fails else "\n모두 통과")
+    sys.exit(bool(fails))
+
+
+if __name__ == "__main__":
+    main()
