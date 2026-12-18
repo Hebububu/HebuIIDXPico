@@ -26,6 +26,13 @@ KICAD_CLI = Path(os.path.expandvars(r"%LOCALAPPDATA%\Programs\KiCad\10.0\bin\kic
 KY0 = 300.0
 TOP_SEAT, BOTTOM_SEAT = 1.59, -0.08       # KiCad STEP에서 윗면·밑면 부품이 앉는 높이
 OPTIONS = ["--subst-models", "--include-tracks", "--include-pads"]     # 바깥 동박: 배선·패드·비아 (GND 면 제외)
+# 메인 PCB는 아트(검은 마스크 + 노출 금 + 흰 실크)까지 보이게: 붓기·실크·마스크 면을 함께 내보낸다.
+# 마스크가 판을 덮고, 마스크를 연 곳(금 아트·패드·QR)에서만 금색 동박이 보인다 (pcb/art.py)
+EXTRA = {"main": ["--include-zones", "--include-silkscreen", "--include-soldermask"]}
+
+
+def _options(board):
+    return OPTIONS + EXTRA.get(board, [])
 
 
 def _step(board: str) -> Path:
@@ -34,7 +41,7 @@ def _step(board: str) -> Path:
     stamp = out.with_suffix(".options")             # 옵션이 바뀌어도 다시 내보낸다
     deps = [src, *(PCB / "lib" / "HebuIIDXPico.3dshapes").glob("*.step")]
     if (out.exists() and out.stat().st_mtime >= max(d.stat().st_mtime for d in deps)
-            and stamp.exists() and stamp.read_text() == " ".join(OPTIONS)):
+            and stamp.exists() and stamp.read_text() == " ".join(_options(board))):
         return out
     if not KICAD_CLI.exists():
         if out.exists():
@@ -42,14 +49,14 @@ def _step(board: str) -> Path:
             return out
         raise SystemExit(f"kicad-cli 없음 ({KICAD_CLI}): {board} 보드 STEP을 만들 수 없음")
     CACHE.mkdir(parents=True, exist_ok=True)
-    r = subprocess.run([str(KICAD_CLI), "pcb", "export", "step", *OPTIONS, "--force", "-o", str(out), str(src)],
+    r = subprocess.run([str(KICAD_CLI), "pcb", "export", "step", *_options(board), "--force", "-o", str(out), str(src)],
                        capture_output=True, text=True)
     missing = [ln for ln in (r.stdout + r.stderr).splitlines() if "Could not add 3D model" in ln]
     if r.returncode or not out.exists():
         raise SystemExit(f"{board} STEP 내보내기 실패:\n{r.stdout}\n{r.stderr}")
     if missing:
         print(f"{board}: 3D 모델 없는 부품 {len(missing)}개 →", "; ".join(missing[:4]))
-    stamp.write_text(" ".join(OPTIONS))
+    stamp.write_text(" ".join(_options(board)))
     print(f"{board}: STEP 내보냄 → {out.relative_to(ROOT)}")
     return out
 
@@ -72,6 +79,10 @@ def board(board: str, z_bottom: float, groups: dict[str, str], other: str | None
         if name.endswith(COPPER):
             found.setdefault("동박", []).append(child.moved(Location((0, KY0, core))))
             continue
+        if name.endswith(("_soldermask", "_silkscreen")):
+            key = "마스크" if name.endswith("_soldermask") else "실크"
+            found.setdefault(key, []).append(child.moved(Location((0, KY0, core))))
+            continue
         top = child.bounding_box(optimal=False).min.Z > TOP_SEAT - 0.05
         dz = z_bottom + (P.PCB_T - TOP_SEAT if top else -BOTTOM_SEAT)
         key = next((v for k, v in groups.items() if name.startswith(k)), other)
@@ -79,5 +90,5 @@ def board(board: str, z_bottom: float, groups: dict[str, str], other: str | None
             found.setdefault(key, []).append(child.moved(Location((0, KY0, dz))))
     if plate is None:
         raise SystemExit(f"{board} STEP에 판 몸체가 없음")
-    order = list(dict.fromkeys(["동박", *groups.values(), *([other] if other else [])]))
+    order = list(dict.fromkeys(["동박", "마스크", "실크", *groups.values(), *([other] if other else [])]))
     return [("판", plate)] + [(k, Compound(children=found[k])) for k in order if k in found]

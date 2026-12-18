@@ -658,7 +658,7 @@ def pcb_bottom_parts():
     """메인 PCB 밑면 부품 하나하나의 외곽 상자 (소켓·LED·수동 부품·IC·택트·포고)."""
     out = []
     for name, shape in key_pcb_parts():
-        if name in ("판", "동박"):
+        if name in ("판", "동박", "마스크", "실크"):
             continue
         for c in shape.children:
             b = c.bounding_box(optimal=False)
@@ -775,7 +775,7 @@ CLEAR = (0.80, 0.90, 0.95)
 RESIN = (0.70, 0.85, 0.92)
 
 
-PCB_COLORS = {"판": (0.06, 0.06, 0.07), "동박": (0.85, 0.65, 0.2), "Pico": (0.05, 0.4, 0.15), "USB-C": (0.8, 0.8, 0.82),
+PCB_COLORS = {"판": (0.06, 0.06, 0.07), "동박": (0.85, 0.65, 0.2), "마스크": (0.035, 0.035, 0.04), "실크": (0.95, 0.95, 0.93), "Pico": (0.05, 0.4, 0.15), "USB-C": (0.8, 0.8, 0.82),
               "핫스왑 소켓": (0.92, 0.92, 0.9), "포고 2x8 ×2": (0.9, 0.7, 0.2), "키 LED SK6812MINI-E ×11": (0.97, 0.97, 0.95),
               "택트 스위치 ×3": (0.15, 0.15, 0.17)}
 PCB_KINDS = {"핫스왑 소켓": "hw:MX 핫스왑 소켓 (Kailh CPG151101S11)|11", "포고 2x8 ×2": "hw:포고 핀 2.54 (SMD, 경질 금도금)|32"}
@@ -823,7 +823,8 @@ def build_key_unit(filler_right=True):
         ("(a) 밑판", key_base(), RESIN, 0.55, "stl:key_base", 0),
         ("빈 끝 받침 (제안)", key_end_filler(filler_right), (0.95, 0.75, 0.3), 0.7, "stl:key_end_filler", 0),
     ]
-    parts += pcb_parts(key_pcb_parts(), {"판": "메인 PCB 1.6", "동박": "메인 PCB 동박 (배선·패드·비아)"}, 1)
+    parts += pcb_parts(key_pcb_parts(), {"판": "메인 PCB 1.6", "동박": "메인 PCB 동박 (배선·패드·비아·금 아트)",
+                                         "마스크": "메인 PCB 솔더마스크 (검정)", "실크": "메인 PCB 실크 (흰색)"}, 1)
     parts += [
         ("MX 스위치 ×11", Compound(switches), (0.25, 0.25, 0.3), 1.0, "hw:MX 스위치|11", 2),
         ("2U 스태빌 ×7", Compound(stabs), (0.2, 0.2, 0.2), 1.0, "hw:MX 2U PCB 마운트 스태빌라이저|7", 2),

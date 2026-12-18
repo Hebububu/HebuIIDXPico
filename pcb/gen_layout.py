@@ -146,10 +146,11 @@ def load_fp(fpid):
     if fp is None:
         raise SystemExit(f"풋프린트 없음: {fpid}")
     fp.SetFPID(pcbnew.LIB_ID(lib, name))
-    for model in fp.Models():           # 기본 라이브러리에 파일이 없는 모델 → 우리 모델 (pcb/gen_3dmodels.py)
-        own = OWN_FP.parent / "HebuIIDXPico.3dshapes" / Path(model.m_Filename).name
+    models = fp.Models()                # 기본 라이브러리에 파일이 없는 모델 → 우리 모델 (pcb/gen_3dmodels.py)
+    for i in range(len(models)):        # for 문은 SWIG 사본을 돌려준다: 번호로 접근해야 바뀐다
+        own = OWN_FP.parent / "HebuIIDXPico.3dshapes" / Path(models[i].m_Filename).name
         if lib != "HebuIIDXPico" and own.exists():
-            model.m_Filename = "${KIPRJMOD}/../lib/HebuIIDXPico.3dshapes/" + own.name
+            models[i].m_Filename = "${KIPRJMOD}/../lib/HebuIIDXPico.3dshapes/" + own.name
     return fp
 
 
@@ -186,6 +187,9 @@ class Builder:
         fp.SetPosition(kxy(x, y))
         fp.SetOrientationDegrees(rot)
         jlc_silk(fp)
+        for f in fp.GetFields():            # 실크에는 참조 번호만 (LCSC 등 필드는 숨김)
+            if not f.IsReference():
+                f.SetVisible(False)
         for pad in fp.Pads():
             net = self.pin_nets.get((ref, pad.GetNumber()))
             if net:
@@ -639,6 +643,47 @@ def verify_main(b):
     print("검증: 스위치·스태빌 구멍 = 하우징 모델")
 
 
+# JLC04161H-7628 (JLC 4층 1.6mm 기본 적층) + 주문 색: 검은 마스크, 흰 실크, ENIG.
+# USB 차동 쌍(route_main USB_W/GAP) 계산 근거. 3D 보기·렌더도 이 색을 쓴다.
+STACKUP = """		(stackup
+			(layer "F.SilkS" (type "Top Silk Screen") (color "White"))
+			(layer "F.Paste" (type "Top Solder Paste"))
+			(layer "F.Mask" (type "Top Solder Mask") (color "Black") (thickness 0.01))
+			(layer "F.Cu" (type "copper") (thickness 0.035))
+			(layer "dielectric 1" (type "prepreg") (color "FR4 natural") (thickness 0.2104) (material "7628") (epsilon_r 4.4) (loss_tangent 0.02))
+			(layer "In1.Cu" (type "copper") (thickness 0.0152))
+			(layer "dielectric 2" (type "core") (color "FR4 natural") (thickness 1.065) (material "FR4") (epsilon_r 4.6) (loss_tangent 0.02))
+			(layer "In2.Cu" (type "copper") (thickness 0.0152))
+			(layer "dielectric 3" (type "prepreg") (color "FR4 natural") (thickness 0.2104) (material "7628") (epsilon_r 4.4) (loss_tangent 0.02))
+			(layer "B.Cu" (type "copper") (thickness 0.035))
+			(layer "B.Mask" (type "Bottom Solder Mask") (color "Black") (thickness 0.01))
+			(layer "B.Paste" (type "Bottom Solder Paste"))
+			(layer "B.SilkS" (type "Bottom Silk Screen") (color "White"))
+			(copper_finish "ENIG")
+			(dielectric_constraints no)
+		)
+"""
+
+
+def write_stackup(pcb_path):
+    """보드 파일 setup에 적층을 넣는다 (KiCad 파이썬 바인딩은 적층을 못 다룸). 이미 있으면 바꾼다."""
+    text = Path(pcb_path).read_text(encoding="utf-8")
+    s = text.find("\t\t(stackup")
+    if s >= 0:
+        depth, i = 0, s
+        while True:
+            if text[i] == "(":
+                depth += 1
+            elif text[i] == ")":
+                depth -= 1
+                if depth == 0:
+                    break
+            i += 1
+        text = text[:s] + text[i + 2:]
+    k = text.index("\t(setup\n") + len("\t(setup\n")
+    Path(pcb_path).write_text(text[:k] + STACKUP + text[k:], encoding="utf-8")
+
+
 def write_project_rules(pro, power_nets):
     """넷 클래스: 전원 0.8mm, GND 0.5mm, 기본 0.25mm.
     최소값은 JLCPCB 일반 FR-4 (1 oz) 능력표 기준에 여유를 둔 값 (2026-11 확인):
@@ -694,6 +739,7 @@ if __name__ == "__main__":
     if which == "main":
         out = main_board()
         write_project_rules(out.with_suffix(".kicad_pro"), ["+5V", "+5V_TT_A", "+5V_TT_B", "/+5V_TT_A", "/+5V_TT_B"])
+        write_stackup(out)
     elif which == "main-retrim":
         out = retrim_main()
     elif which == "tt_pad":

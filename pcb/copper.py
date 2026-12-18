@@ -170,7 +170,7 @@ def stitch_returns(board):
                 # 같은 넷의 노출 패드에도 드릴이 걸리지 않게 한다.
                 if any(rect.Contains(pos) for rect in pads):
                     continue
-                add_via(board, pos, ground)
+                add_via(board, pos, ground).SetLocked(True)    # 귀환 비아: 아트(pcb/art.py)가 지우지 않게 잠금
                 points.append(pos)
                 added += 1
                 break
