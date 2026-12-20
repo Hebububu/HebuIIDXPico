@@ -250,7 +250,9 @@ def tt_base():
     for x, y in pad_screws():                                  # 패드 보드 M2 태핑
         tools.append(cyl(x, y, P.M2_TAP, P.Z_BASE - P.PAD_BOARD[2] - 6.0, P.Z_BASE))
     pw, pd, pt = P.PAD_BOARD
-    tools.append(box(P.SEAM_X - 12, P.JOINT_X, P.YC - 4, P.YC + 4, P.Z_BASE - pt, P.Z_BASE + 1))   # 패드 보드 케이블 홈 (납땜)
+    # 밑면 수평 JST-SH 두 개와 미리 꽂은 플러그를 함께 내려놓는다. M2 자리와 바깥쪽 지지면 유지.
+    tools.append(box(P.SEAM_X - 12, P.JOINT_X + 0.8, P.YC - 8, P.YC + 8,
+                     P.Z_BASE - pt - 3.6, P.Z_BASE + 1))
     tools.append(box(P.JOINT_X - pw / 2 - 0.2, P.JOINT_X + pw / 2 + 0.2,
                      P.YC - pd / 2 - 0.2, P.YC + pd / 2 + 0.2, P.Z_BASE - pt, P.Z_BASE + 1))
     # ② 밑판 나사
@@ -447,8 +449,8 @@ def tt_sensor_board():
 
 
 def tt_pad_board():
-    """포고 대상 패드 보드 (pcb/tt_pad): 턱 홈, 윗면 = 밑판 윗면. 부품 없음 (패드·납땜 자리뿐)."""
-    return PS.board("tt_pad", P.Z_BASE - P.PAD_BOARD[2], {}, None)
+    """포고 대상 패드 보드 (pcb/tt_pad): 턱 홈, 윗면 = 밑판 윗면. 밑면 JST-SH 2개."""
+    return PS.board("tt_pad", P.Z_BASE - P.PAD_BOARD[2], {}, "패드 보드 JST-SH")
 
 
 
@@ -938,12 +940,20 @@ def key_foam():
     return cut(f, tools)
 
 
+def pad_plugs():
+    """보드 가장자리 밖 플러그와 전선 출구의 여유 공간."""
+    return [box(P.SEAM_X + 1, P.JOINT_X - P.PAD_BOARD[0] / 2,
+                P.YC + dy - 3, P.YC + dy + 3, P.Z_BASE - P.PAD_BOARD[2] - 3, P.Z_BASE - P.PAD_BOARD[2])
+            for dy in P.PAD_JST_DY.values()]
+
+
 def tt_hardware():
+    wire_z = P.Z_BASE - P.PAD_BOARD[2] - 1.5
     ribbon = [box(10.0, 147.0, P.YC - 4, P.YC + 4, P.Z_BASE + 0.2, P.Z_BASE + 1.0),          # 기둥 → 끝 벽
-              box(140.0, 147.0, P.YC - 4, P.YC + 4, P.Z_BASE - 1.5, P.Z_BASE + 1.0),          # 턱 홈으로 내려감
-              box(140.0, P.JOINT_X - P.PAD_BOARD[0] / 2, P.YC - 4, P.YC + 4, P.Z_BASE - 1.5, P.Z_BASE - 0.7),
+              box(140.0, 147.0, P.YC - 4, P.YC + 4, wire_z - 0.4, P.Z_BASE + 1.0),          # 턱 홈으로 내려감
+              box(140.0, P.SEAM_X + 1, P.YC - 5.5, P.YC + 5.5, wire_z - 0.4, wire_z + 0.4),
               cyl(119.0, P.YC, 2.0, P.Z_BASE + 1.0, P.Z_CASE)]                                # LED 링 선
-    connectors = [box(-2.5, 2.5, P.YC - 12.0, P.YC - 7.7, P.Z_BASE + 0.5, P.Z_BASE + 3.4),     # 센서 보드 쪽 SH 4핀 (기둥 안 배선 공간)
+    connectors = pad_plugs() + [box(-2.5, 2.5, P.YC - 12.0, P.YC - 7.7, P.Z_BASE + 0.5, P.Z_BASE + 3.4),     # 센서 보드 쪽 SH 4핀 (기둥 안 배선 공간)
                   box(116.5, 121.5, P.YC - 2.15, P.YC + 2.15, P.Z_CASE + 1.8, P.Z_CASE + 4.7)]  # LED 링 쪽 SH 3핀 (받침 홈 안, 링 위)
     return [
         *top_bolt_hardware(P.TT_X0, P.TT_X1),
@@ -963,9 +973,9 @@ def tt_hardware():
         hw("원반 너트 M3 ×4", [HW.nut(x, y, zr(4.5) - 2.4, 3.0) for x, y in at45(P.DISC_SCREW_R)], HW.NUTC, "M3 육각 너트", 3),
         hw("실리콘 발 ×4 (턴테이블)", [HW.disc_magnet(x, y, P.FOOT_POCKET - P.FOOT_T, P.FOOT_D, P.FOOT_T) for x, y in TT_FEET],
            HW.RUBBER, "실리콘 미끄럼 방지 발 Ø12×2", 0),
-        hw("7선 리본 케이블 (센서 4 + LED 3)", ribbon, HW.WIRE, "7선 리본 케이블 (실리콘 28AWG, 약 0.2m, 패드 보드 쪽 납땜)", 1, count=1),
+        hw("7선 리본 케이블 (센서 4 + LED 3)", ribbon, HW.WIRE, "양단 JST-SH 1:1 리본 하네스 세트 (4핀 200mm + 3핀 100mm)", 1, count=1),
         hw("JST-SH 커넥터 (센서 4P · LED 3P)", connectors, (0.92, 0.92, 0.85),
-           "JST-SH 1.0mm 커넥터 세트 (4핀 1, 3핀 1: 센서 보드·LED 링 쪽)", 1, count=1),
+           "JST-SH 플러그 (하네스 포함, 별도 구매 불필요)", 1, count=1),
         hw("패드 보드 나사 M2 ×2", [HW.screw(x, y, P.Z_BASE, 2.0, 6, "pan", -1) for x, y in pad_screws()],
            HW.STEEL, "M2×6 냄비머리 태핑 (ISO 7045)", 0),
     ]

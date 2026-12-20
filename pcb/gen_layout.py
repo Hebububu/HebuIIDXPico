@@ -537,15 +537,14 @@ def main_board():
 
 # ------------------------------------------------------------------ 턴테이블 패드 보드 (12 × 32, 턱 홈)
 def tt_pad_board():
-    """포고 대상 패드 2×8 + 케이블 납땜 패드(윗면, 턴테이블 쪽 = 왼쪽) + M2 ×2. 부품 없음.
-    케이블은 턱 윗면 홈으로 턴테이블 쪽(-X)에서 들어온다. 포고 패드 위로 선이 지나가지 않게 왼쪽 띠에 납땜."""
+    """JST-SH 두 개는 밑면, 입구는 턴테이블 쪽(-X)."""
     b = Builder(HERE / "tt_pad" / "HebuIIDXPico_tt_pad.kicad_sch")
     x, y = P.JOINT_X, YC
     w, d = P.PAD_BOARD[0], P.PAD_BOARD[1]
     b.outline(x - w / 2, y - d / 2, x + w / 2, y + d / 2)
     b.place("J1", x, y)
-    b.place("J2", x - 4.45, y + 4.0)              # 센서 4선 (1번 = +5V_TT가 아래쪽)
-    b.place("J3", x - 4.45, y - 4.0)              # LED 3선
+    for ref, dy in P.PAD_JST_DY.items():
+        b.place(ref, x - w / 2 + 3.2, y + dy, rot=90, back=True)
     b.place("H1", x, y - P.PAD_SCREW_DY)
     b.place("H2", x, y + P.PAD_SCREW_DY)
     b.solid_gnd_pads()

@@ -80,10 +80,25 @@ def build():
     return base, case, filler, main_b, buttons, top, sheet
 
 
+def check_pad_connectors(base, case):
+    def clear(label, a, b):
+        v = vol(a, b)
+        ok(v < TOL, f"{label} 겹침 {v:.3f} mm³")
+
+    pad = dict(H.tt_pad_board())
+    ok("패드 보드 JST-SH" in pad, "패드 보드 JST-SH 모델")
+    for label, part in pad.items():
+        clear(label + "/턱", part, base)
+    for plug in H.pad_plugs():
+        clear("JST-SH 플러그/턱", plug, base)
+        clear("JST-SH 플러그/케이스", plug, case)
+
+
 def check_parts():
     base, case, filler, _, _, top, sheet = build()
     bm, ba = H.button(0, 0), H.button(0, 0, False)
     tt_base, tt_case = H.tt_base(), H.tt_case()
+    check_pad_connectors(tt_base, tt_case)
 
     print("1. 한 덩어리 · 외곽")
     for name, s in (("키 밑판", base), ("키 틀", case), ("빈 끝 받침", filler), ("버튼 메인", bm), ("버튼 보조", ba), ("키 상판", top),

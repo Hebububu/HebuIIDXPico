@@ -539,8 +539,10 @@ def main():
         {"판": ("센서 보드 TMAG5273", c), "동박": ("센서 보드 동박", c), "부품": ("센서 보드 부품", c),
          "마스크": ("센서 보드 솔더마스크", c), "실크": ("센서 보드 실크", c)})
     c = collection("TT 패드 보드", tt)
-    pad = board("tt_pad", info["tt"]["Z_PAD0"], {0: gold, 1: gold, 2: silk, 3: ("마스크", mask), 4: ("마스크", mask), 5: ("판", "FR4")},
-                {"판": ("패드 보드 2x8", c), "동박": ("패드 보드 동박 (포고 대상 패드)", c),
+    pad = board("tt_pad", info["tt"]["Z_PAD0"], {
+        0: ("부품", M["jst"][0]), 1: ("부품", "주석 단자"), 2: gold, 3: gold, 4: silk, 5: silk,
+        6: ("마스크", mask), 7: ("마스크", mask), 8: ("판", "FR4")},
+                {"판": ("패드 보드 2x8", c), "부품": ("패드 보드 JST-SH", c), "동박": ("패드 보드 동박 (포고 대상 패드)", c),
                  "마스크": ("패드 보드 솔더마스크", c), "실크": ("패드 보드 실크", c)})
     bpy.context.view_layer.update()
     check(info, made, {"tt_sensor": sensor, "tt_pad": pad})

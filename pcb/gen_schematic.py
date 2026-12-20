@@ -2,7 +2,7 @@
 
 보드 3장:
   main      키 유닛 메인 PCB: Pico, USB-C, MX 핫스왑 소켓 11, 키 LED 11, 탭트 2, 포트 A/B
-  tt_pad    턴테이블 유닛 패드 보드: 포고 대상 패드 2×8, 3.3V LDO, 센서·LED 링 배선
+  tt_pad    턴테이블 유닛 패드 보드: 포고 대상 패드 2×8, 센서·LED 링 JST-SH
   tt_sensor 턴테이블 센서 보드: TMAG5273 (원작 펌웨어 주소 0x35)
 
 사용: python pcb/gen_schematic.py   (pcb/<board>/<board>.kicad_sch 생성)
@@ -33,6 +33,7 @@ LCSC = {
     "ldo": "C5446",          # XC6206P332MR
     "tmag": "C3716049",      # TMAG5273A1QDBVR
     "pico": "C7203002",      # Raspberry Pi Pico (손납땜, DNP)
+    "jst3": "C160403",       # JST SM03B-SRSS-TB
     "jst4": "C160404",       # JST SM04B-SRSS-TB
 }
 FP_R = "Resistor_SMD:R_0603_1608Metric"
@@ -214,12 +215,13 @@ def main_board():
 
 
 # ================================================================== 턴테이블 패드 보드
-FP_WIRE4 = "HebuIIDXPico:WirePads_SMD_1x04_P2.0"
-FP_WIRE3 = "HebuIIDXPico:WirePads_SMD_1x03_P2.0"
+FP_SH4 = "Connector_JST:JST_SH_SM04B-SRSS-TB_1x04-1MP_P1.00mm_Horizontal"
+FP_SH3 = "Connector_JST:JST_SH_SM03B-SRSS-TB_1x03-1MP_P1.00mm_Horizontal"
+SENSOR_PINS = {"1": "+5V_TT", "2": "SDA", "3": "SCL", "4": "GND", "MP": "GND"}
 
 
 def tt_pad_board():
-    """12 × 32 × 1.6, 턱 홈에 묻힘: 위로 포고 압축 틈뿐이라 부품을 놓지 않는다 (§7.2)."""
+    """12 × 32 × 1.6, 턱 홈에 묻힘: 커넥터는 밑면 (§7.2)."""
     pad_net = {"GND": "GND", "TT_LED": "TT_LED", "SCL": "SCL", "SDA": "SDA", "DET": "GND", "+5V_TT": "+5V_TT"}
     pads = {str((col - 1) * 2 + row): pad_net[sig]
             for col, sig in enumerate(POGO_COLUMNS, 1) for row in (1, 2)}
@@ -227,20 +229,18 @@ def tt_pad_board():
         Part("J1", "Connector_Generic:Conn_02x08_Odd_Even", "Pogo target pads 2x8",
              "HebuIIDXPico:PogoTarget_2x8_P2.54", pads, dnp=True, in_bom=False,
              fields={"Note": "경질 금도금 패드, 부품 없음"}),
-        Part("J2", "Connector_Generic:Conn_01x04", "SENSOR wires (5V SDA SCL GND)", FP_WIRE4,
-             {"1": "+5V_TT", "2": "SDA", "3": "SCL", "4": "GND"}, dnp=True, in_bom=False,
-             fields={"Note": "7선 리본 중 센서 4선 직접 납땜"}),
-        Part("J3", "Connector_Generic:Conn_01x03", "LED RING wires (5V DIN GND)", FP_WIRE3,
-             {"1": "+5V_TT", "2": "TT_LED", "3": "GND"}, dnp=True, in_bom=False,
-             fields={"Note": "7선 리본 중 LED 3선 직접 납땜"}),
+        Part("J2", "Connector_Generic_MountingPin:Conn_01x04_MountingPin", "SENSOR (5V SDA SCL GND)",
+             FP_SH4, SENSOR_PINS, LCSC["jst4"]),
+        Part("J3", "Connector_Generic_MountingPin:Conn_01x03_MountingPin", "LED RING (5V DIN GND)",
+             FP_SH3, {"1": "+5V_TT", "2": "TT_LED", "3": "GND", "MP": "GND"}, LCSC["jst3"]),
         Part("H1", "Mechanical:MountingHole", "M2", "MountingHole:MountingHole_2.2mm_M2", {},
              dnp=True, in_bom=False),
         Part("H2", "Mechanical:MountingHole", "M2", "MountingHole:MountingHole_2.2mm_M2", {},
              dnp=True, in_bom=False),
     ]
-    blocks = [Block("턴테이블 패드 보드 12×32 (턱 홈, 부품 없음)", parts, cols=3,
+    blocks = [Block("턴테이블 패드 보드 12×32 (밑면 JST-SH)", parts, cols=3,
                     note="DET 패드(열 6)는 GND. 3.3V는 포고로 받지 않고 센서 보드 LDO가 +5V_TT에서 만든다 (§5, §7.2).\n"
-                         "센서 4선(J2)과 LED 3선(J3)은 따로 배선: 각각 GND와 꼬거나 실드 (§5.1). M2×6 태핑 ×2로 턱에 고정.")]
+                         "J2 → 센서 J1은 4핀 1:1, J3 → LED 링은 3핀. M2×6 태핑 ×2로 턱에 고정.")]
     sh = Sheet("HebuIIDXPico_tt_pad", "HebuIIDXPico 턴테이블 패드 보드", paper="A4", date=DATE,
                comments=["HARDWARES.md §5 §7.2"])
     return sh, blocks
@@ -253,8 +253,7 @@ def tt_sensor_board():
              {"1": "SCL", "2": "GND", "3": "GND", "4": "+3V3", "5": NC, "6": "SDA"}, LCSC["tmag"]),
         C("C1", "100nF", "+3V3"),
         Part("J1", "Connector_Generic_MountingPin:Conn_01x04_MountingPin", "SENSOR (5V SDA SCL GND)",
-             "Connector_JST:JST_SH_SM04B-SRSS-TB_1x04-1MP_P1.00mm_Horizontal",
-             {"1": "+5V_TT", "2": "SDA", "3": "SCL", "4": "GND", "MP": "GND"}, LCSC["jst4"]),
+             FP_SH4, SENSOR_PINS, LCSC["jst4"]),
         Part("U2", "Regulator_Linear:XC6206PxxxMR", "XC6206P332MR", FP_SOT3,
              {"1": "GND", "2": "+3V3", "3": "+5V_TT"}, LCSC["ldo"]),
         C("C2", "47uF", "+5V_TT"), C("C3", "47uF", "+5V_TT"), C("C4", "1uF", "+5V_TT"), C("C5", "1uF", "+3V3"),

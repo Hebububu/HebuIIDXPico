@@ -410,7 +410,7 @@
 			)
 			(embedded_fonts no)
 		)
-		(symbol "Connector_Generic:Conn_01x04"
+		(symbol "Connector_Generic_MountingPin:Conn_01x04_MountingPin"
 			(pin_names (offset 1.016) (hide yes))
 			(exclude_from_sim no)
 			(in_bom yes)
@@ -425,12 +425,13 @@
 					(font (size 1.27 1.27))
 				)
 			)
-			(property "Value" "Conn_01x04"
-				(at 0 -7.62 0)
+			(property "Value" "Conn_01x04_MountingPin"
+				(at 1.27 -7.62 0)
 				(show_name no)
 				(do_not_autoplace no)
 				(effects
 					(font (size 1.27 1.27))
+					(justify left)
 				)
 			)
 			(property "Footprint" ""
@@ -451,7 +452,7 @@
 					(font (size 1.27 1.27))
 				)
 			)
-			(property "Description" "Generic connector, single row, 01x04, script generated (kicad-library-utils/schlib/autogen/connector/)"
+			(property "Description" "Generic connectable mounting pin connector, single row, 01x04, script generated (kicad-library-utils/schlib/autogen/connector/)"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -469,7 +470,7 @@
 					(font (size 1.27 1.27))
 				)
 			)
-			(property "ki_fp_filters" "Connector*:*_1x??_*"
+			(property "ki_fp_filters" "Connector*:*_1x??-1MP*"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -478,7 +479,7 @@
 					(font (size 1.27 1.27))
 				)
 			)
-			(symbol "Conn_01x04_1_1"
+			(symbol "Conn_01x04_MountingPin_1_1"
 				(rectangle
 					(start -1.27 3.81)
 					(end 1.27 -6.35)
@@ -508,6 +509,17 @@
 					(end 0 -5.207)
 					(stroke (width 0.1524) (type default))
 					(fill (type none))
+				)
+				(polyline
+					(pts (xy -1.016 -7.112) (xy 1.016 -7.112))
+					(stroke (width 0.1524) (type default))
+					(fill (type none))
+				)
+				(text "Mounting"
+					(at 0 -6.731 0)
+					(effects
+						(font (size 0.381 0.381))
+					)
 				)
 				(pin passive line
 					(at -5.08 2.54 0)
@@ -565,10 +577,24 @@
 						)
 					)
 				)
+				(pin passive line
+					(at 0 -10.16 90)
+					(length 3.048)
+					(name "MountPin"
+						(effects
+							(font (size 1.27 1.27))
+						)
+					)
+					(number "MP"
+						(effects
+							(font (size 1.27 1.27))
+						)
+					)
+				)
 			)
 			(embedded_fonts no)
 		)
-		(symbol "Connector_Generic:Conn_01x03"
+		(symbol "Connector_Generic_MountingPin:Conn_01x03_MountingPin"
 			(pin_names (offset 1.016) (hide yes))
 			(exclude_from_sim no)
 			(in_bom yes)
@@ -583,12 +609,13 @@
 					(font (size 1.27 1.27))
 				)
 			)
-			(property "Value" "Conn_01x03"
-				(at 0 -5.08 0)
+			(property "Value" "Conn_01x03_MountingPin"
+				(at 1.27 -5.08 0)
 				(show_name no)
 				(do_not_autoplace no)
 				(effects
 					(font (size 1.27 1.27))
+					(justify left)
 				)
 			)
 			(property "Footprint" ""
@@ -609,7 +636,7 @@
 					(font (size 1.27 1.27))
 				)
 			)
-			(property "Description" "Generic connector, single row, 01x03, script generated (kicad-library-utils/schlib/autogen/connector/)"
+			(property "Description" "Generic connectable mounting pin connector, single row, 01x03, script generated (kicad-library-utils/schlib/autogen/connector/)"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -627,7 +654,7 @@
 					(font (size 1.27 1.27))
 				)
 			)
-			(property "ki_fp_filters" "Connector*:*_1x??_*"
+			(property "ki_fp_filters" "Connector*:*_1x??-1MP*"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -636,7 +663,7 @@
 					(font (size 1.27 1.27))
 				)
 			)
-			(symbol "Conn_01x03_1_1"
+			(symbol "Conn_01x03_MountingPin_1_1"
 				(rectangle
 					(start -1.27 3.81)
 					(end 1.27 -3.81)
@@ -660,6 +687,17 @@
 					(end 0 -2.667)
 					(stroke (width 0.1524) (type default))
 					(fill (type none))
+				)
+				(polyline
+					(pts (xy -1.016 -4.572) (xy 1.016 -4.572))
+					(stroke (width 0.1524) (type default))
+					(fill (type none))
+				)
+				(text "Mounting"
+					(at 0 -4.191 0)
+					(effects
+						(font (size 0.381 0.381))
+					)
 				)
 				(pin passive line
 					(at -5.08 2.54 0)
@@ -698,6 +736,20 @@
 						)
 					)
 					(number "3"
+						(effects
+							(font (size 1.27 1.27))
+						)
+					)
+				)
+				(pin passive line
+					(at 0 -7.62 90)
+					(length 3.048)
+					(name "MountPin"
+						(effects
+							(font (size 1.27 1.27))
+						)
+					)
+					(number "MP"
 						(effects
 							(font (size 1.27 1.27))
 						)
@@ -973,23 +1025,23 @@
 			(embedded_fonts no)
 		)
 	)
-	(text "턴테이블 패드 보드 12×32 (턱 홈, 부품 없음)"
+	(text "턴테이블 패드 보드 12×32 (밑면 JST-SH)"
 		(exclude_from_sim no)
 		(at 25.4 35.56 0)
 		(effects
 			(font (face "Malgun Gothic") (size 3 3))
 			(justify left top)
 		)
-		(uuid "ef20c930-feb9-50f0-8a63-57c165445f83")
+		(uuid "59f67a12-9dc3-5d28-a6ab-32fc037f250d")
 	)
-	(text "DET 패드(열 6)는 GND. 3.3V는 포고로 받지 않고 센서 보드 LDO가 +5V_TT에서 만든다 (§5, §7.2).\n센서 4선(J2)과 LED 3선(J3)은 따로 배선: 각각 GND와 꼬거나 실드 (§5.1). M2×6 태핑 ×2로 턱에 고정."
+	(text "DET 패드(열 6)는 GND. 3.3V는 포고로 받지 않고 센서 보드 LDO가 +5V_TT에서 만든다 (§5, §7.2).\nJ2 → 센서 J1은 4핀 1:1, J3 → LED 링은 3핀. M2×6 태핑 ×2로 턱에 고정."
 		(exclude_from_sim no)
 		(at 25.4 40.64 0)
 		(effects
 			(font (face "Malgun Gothic") (size 1.5 1.5))
 			(justify left top)
 		)
-		(uuid "e171348e-6d97-5cb0-95ce-da5d2e4292c2")
+		(uuid "bf2c2f3b-0339-56af-b4f8-75e4cc3dc798")
 	)
 	(symbol
 		(lib_id "Connector_Generic:Conn_02x08_Odd_Even")
@@ -1484,53 +1536,54 @@
 		(uuid "44f577c3-55f2-5378-8432-9e2f8f991053")
 	)
 	(symbol
-		(lib_id "Connector_Generic:Conn_01x04")
-		(at 93.98 58.42 0)
+		(lib_id "Connector_Generic_MountingPin:Conn_01x04_MountingPin")
+		(at 91.44 58.42 0)
 		(unit 1)
 		(exclude_from_sim no)
-		(in_bom no)
+		(in_bom yes)
 		(on_board yes)
-		(dnp yes)
-		(uuid "fd5a5623-d7af-5527-95ec-6bebf43c5b8a")
+		(dnp no)
+		(uuid "fe8b13d8-8ee4-545f-a2e9-e1a2722f8a95")
 		(property "Reference" "J2"
-			(at 88.9 53.975 0)
+			(at 86.36 53.975 0)
 			(effects
 				(font (size 1.27 1.27))
 				(justify right bottom)
 			)
 		)
-		(property "Value" "SENSOR wires (5V SDA SCL GND)"
-			(at 88.9 65.405 0)
+		(property "Value" "SENSOR (5V SDA SCL GND)"
+			(at 86.36 79.375 0)
 			(effects
 				(font (size 1.27 1.27))
 				(justify left top)
 			)
 		)
-		(property "Footprint" "HebuIIDXPico:WirePads_SMD_1x04_P2.0"
-			(at 93.98 58.42 0)
+		(property "Footprint" "Connector_JST:JST_SH_SM04B-SRSS-TB_1x04-1MP_P1.00mm_Horizontal"
+			(at 91.44 58.42 0)
 			(effects
 				(font (size 1.27 1.27))
 				(hide yes)
 			)
 		)
 		(property "Datasheet" ""
-			(at 93.98 58.42 0)
+			(at 91.44 58.42 0)
 			(effects
 				(font (size 1.27 1.27))
 				(hide yes)
 			)
 		)
-		(property "Note" "7선 리본 중 센서 4선 직접 납땜"
-			(at 93.98 58.42 0)
+		(property "LCSC" "C160404"
+			(at 91.44 58.42 0)
 			(effects
 				(font (size 1.27 1.27))
 				(hide yes)
 			)
 		)
-		(pin "1" (uuid "053fa623-9ea1-5429-998e-491ff8933ac4"))
-		(pin "2" (uuid "0df3d63d-4252-5809-8cbb-d8e82d3345e5"))
-		(pin "3" (uuid "6c3d332f-3aee-50a0-acb4-dd4824558943"))
-		(pin "4" (uuid "2dad7331-c048-5d95-a9a2-6b7922806e35"))
+		(pin "1" (uuid "fdfc9ec0-9454-5676-985f-1f622015d647"))
+		(pin "2" (uuid "d84d20aa-9a7c-510e-840c-0116c1607c09"))
+		(pin "3" (uuid "1e0b9603-5dd7-54c9-b420-bacdefef5877"))
+		(pin "4" (uuid "f0e67131-2a66-5734-9042-ae0fcf5c289f"))
+		(pin "MP" (uuid "cc84b520-77e2-5fce-b2ce-40fc7ff9b168"))
 		(instances
 			(project "HebuIIDXPico_tt_pad"
 				(path "/75c60990-ae3a-5159-a144-c2baff6ecef6" (reference "J2") (unit 1))
@@ -1538,215 +1591,135 @@
 		)
 	)
 	(wire
-		(pts (xy 88.9 55.88) (xy 86.36 55.88))
+		(pts (xy 86.36 55.88) (xy 83.82 55.88))
 		(stroke (width 0) (type default))
-		(uuid "dfce8fdf-91ea-569e-bec7-ec1d857e43c0")
+		(uuid "72be400c-e411-5ac6-bae7-1cd9c59c230d")
 	)
 	(label "+5V_TT"
-		(at 86.36 55.88 180)
+		(at 83.82 55.88 180)
 		(effects
 			(font (size 1.27 1.27))
 			(justify right bottom)
 		)
-		(uuid "fac3cb44-1abc-5c3c-8ccd-db994caa383d")
+		(uuid "05635b9c-a61a-5a52-9ce7-05d835a049ae")
 	)
 	(wire
-		(pts (xy 88.9 58.42) (xy 86.36 58.42))
+		(pts (xy 86.36 58.42) (xy 83.82 58.42))
 		(stroke (width 0) (type default))
-		(uuid "deb6c75e-f846-5bb1-bc88-cc7045b01684")
+		(uuid "23889ca0-1847-500f-a416-6a601ac98ed4")
 	)
 	(label "SDA"
-		(at 86.36 58.42 180)
+		(at 83.82 58.42 180)
 		(effects
 			(font (size 1.27 1.27))
 			(justify right bottom)
 		)
-		(uuid "70f1fb23-9a01-5399-bec8-5c88fa5cec81")
+		(uuid "b529119d-cecd-55ca-9a23-6fcb96f63c5c")
 	)
 	(wire
-		(pts (xy 88.9 60.96) (xy 86.36 60.96))
+		(pts (xy 86.36 60.96) (xy 83.82 60.96))
 		(stroke (width 0) (type default))
-		(uuid "d0fcc103-cca5-5a9b-ab87-1d4515f5c65b")
+		(uuid "fd4879aa-6ff4-5663-9d3f-1641fa3e9873")
 	)
 	(label "SCL"
-		(at 86.36 60.96 180)
+		(at 83.82 60.96 180)
 		(effects
 			(font (size 1.27 1.27))
 			(justify right bottom)
 		)
-		(uuid "c3ea7807-98e0-59f2-9349-575a76503049")
+		(uuid "afe0ed30-d202-5f0f-a218-e9eda4fc0a75")
 	)
 	(wire
-		(pts (xy 88.9 63.5) (xy 86.36 63.5))
+		(pts (xy 86.36 63.5) (xy 83.82 63.5))
 		(stroke (width 0) (type default))
-		(uuid "979caed7-d0d8-507b-be0c-94ad89b956b7")
+		(uuid "3ecb2a6c-4e68-5a63-899c-ce07464f8fa2")
 	)
 	(symbol
 		(lib_id "power:GND")
-		(at 86.36 63.5 270)
+		(at 83.82 63.5 270)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "ced68420-36f1-52c9-ac07-9fc7c5803602")
+		(uuid "ee433bb1-02cd-50e0-964b-4ec15262f604")
 		(property "Reference" "#PWR007"
-			(at 86.36 63.5 0)
+			(at 83.82 63.5 0)
 			(effects
 				(font (size 1.27 1.27))
 				(hide yes)
 			)
 		)
 		(property "Value" "GND"
-			(at 81.28 63.5 90)
+			(at 78.74 63.5 90)
 			(effects
 				(font (size 1.27 1.27))
 				(justify right)
 			)
 		)
 		(property "Footprint" ""
-			(at 86.36 63.5 0)
+			(at 83.82 63.5 0)
 			(effects
 				(font (size 1.27 1.27))
 				(hide yes)
 			)
 		)
 		(property "Datasheet" ""
-			(at 86.36 63.5 0)
+			(at 83.82 63.5 0)
 			(effects
 				(font (size 1.27 1.27))
 				(hide yes)
 			)
 		)
-		(pin "1" (uuid "188e9937-4d95-5a51-9eb2-06400fb78611"))
+		(pin "1" (uuid "2627cf56-5cfd-58f6-9175-6b04cea5c741"))
 		(instances
 			(project "HebuIIDXPico_tt_pad"
 				(path "/75c60990-ae3a-5159-a144-c2baff6ecef6" (reference "#PWR007") (unit 1))
 			)
 		)
 	)
-	(symbol
-		(lib_id "Connector_Generic:Conn_01x03")
-		(at 144.78 58.42 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom no)
-		(on_board yes)
-		(dnp yes)
-		(uuid "a9e102b3-f048-5f8c-af70-20c337279458")
-		(property "Reference" "J3"
-			(at 139.7 53.975 0)
-			(effects
-				(font (size 1.27 1.27))
-				(justify right bottom)
-			)
-		)
-		(property "Value" "LED RING wires (5V DIN GND)"
-			(at 139.7 62.865 0)
-			(effects
-				(font (size 1.27 1.27))
-				(justify left top)
-			)
-		)
-		(property "Footprint" "HebuIIDXPico:WirePads_SMD_1x03_P2.0"
-			(at 144.78 58.42 0)
-			(effects
-				(font (size 1.27 1.27))
-				(hide yes)
-			)
-		)
-		(property "Datasheet" ""
-			(at 144.78 58.42 0)
-			(effects
-				(font (size 1.27 1.27))
-				(hide yes)
-			)
-		)
-		(property "Note" "7선 리본 중 LED 3선 직접 납땜"
-			(at 144.78 58.42 0)
-			(effects
-				(font (size 1.27 1.27))
-				(hide yes)
-			)
-		)
-		(pin "1" (uuid "68065f20-cf3a-5c68-929e-bde134808049"))
-		(pin "2" (uuid "5740cb29-8e6a-5d0b-a99e-ae068017c16d"))
-		(pin "3" (uuid "fd75af8b-5bcc-5d6b-bc78-0cc34b1743c6"))
-		(instances
-			(project "HebuIIDXPico_tt_pad"
-				(path "/75c60990-ae3a-5159-a144-c2baff6ecef6" (reference "J3") (unit 1))
-			)
-		)
-	)
 	(wire
-		(pts (xy 139.7 55.88) (xy 137.16 55.88))
+		(pts (xy 91.44 68.58) (xy 91.44 71.12))
 		(stroke (width 0) (type default))
-		(uuid "7c775df2-023b-513e-b78b-73e7db678f1c")
-	)
-	(label "+5V_TT"
-		(at 137.16 55.88 180)
-		(effects
-			(font (size 1.27 1.27))
-			(justify right bottom)
-		)
-		(uuid "426a2275-5026-54b0-b44c-d823d7fee54b")
-	)
-	(wire
-		(pts (xy 139.7 58.42) (xy 137.16 58.42))
-		(stroke (width 0) (type default))
-		(uuid "c694bbe9-5e13-5d5a-875f-d2342ea53fa5")
-	)
-	(label "TT_LED"
-		(at 137.16 58.42 180)
-		(effects
-			(font (size 1.27 1.27))
-			(justify right bottom)
-		)
-		(uuid "dbe7f84d-150b-55b1-b194-a51c153fac8d")
-	)
-	(wire
-		(pts (xy 139.7 60.96) (xy 137.16 60.96))
-		(stroke (width 0) (type default))
-		(uuid "44989d33-5735-5acb-8508-a38b7cdc69cb")
+		(uuid "90128bd2-afaa-59f0-80f8-851507a210c3")
 	)
 	(symbol
 		(lib_id "power:GND")
-		(at 137.16 60.96 270)
+		(at 91.44 71.12 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "c96d8981-4130-516a-aa5b-af5eee3d869f")
+		(uuid "b015c693-cf23-5379-b614-459be3c4714c")
 		(property "Reference" "#PWR008"
-			(at 137.16 60.96 0)
+			(at 91.44 71.12 0)
 			(effects
 				(font (size 1.27 1.27))
 				(hide yes)
 			)
 		)
 		(property "Value" "GND"
-			(at 132.08 60.96 90)
+			(at 91.44 76.835 0)
 			(effects
 				(font (size 1.27 1.27))
-				(justify right)
 			)
 		)
 		(property "Footprint" ""
-			(at 137.16 60.96 0)
+			(at 91.44 71.12 0)
 			(effects
 				(font (size 1.27 1.27))
 				(hide yes)
 			)
 		)
 		(property "Datasheet" ""
-			(at 137.16 60.96 0)
+			(at 91.44 71.12 0)
 			(effects
 				(font (size 1.27 1.27))
 				(hide yes)
 			)
 		)
-		(pin "1" (uuid "5484f6c6-013e-57ac-b31d-fca38233106a"))
+		(pin "1" (uuid "0f2a7db1-a567-58ae-9841-4254bdb1ecbd"))
 		(instances
 			(project "HebuIIDXPico_tt_pad"
 				(path "/75c60990-ae3a-5159-a144-c2baff6ecef6" (reference "#PWR008") (unit 1))
@@ -1754,37 +1727,214 @@
 		)
 	)
 	(symbol
-		(lib_id "Mechanical:MountingHole")
-		(at 45.72 86.36 0)
+		(lib_id "Connector_Generic_MountingPin:Conn_01x03_MountingPin")
+		(at 134.62 58.42 0)
 		(unit 1)
 		(exclude_from_sim no)
-		(in_bom no)
+		(in_bom yes)
 		(on_board yes)
-		(dnp yes)
-		(uuid "0276f4cf-b71a-5ac5-9e8a-06e1839e905c")
-		(property "Reference" "H1"
-			(at 48.26 85.725 0)
+		(dnp no)
+		(uuid "44246d39-2699-5f97-9c99-266bebe6cd64")
+		(property "Reference" "J3"
+			(at 129.54 53.975 0)
 			(effects
 				(font (size 1.27 1.27))
-				(justify left)
+				(justify right bottom)
 			)
 		)
-		(property "Value" "M2"
-			(at 48.26 88.265 0)
+		(property "Value" "LED RING (5V DIN GND)"
+			(at 129.54 76.835 0)
 			(effects
 				(font (size 1.27 1.27))
-				(justify left)
+				(justify left top)
 			)
 		)
-		(property "Footprint" "MountingHole:MountingHole_2.2mm_M2"
-			(at 45.72 86.36 0)
+		(property "Footprint" "Connector_JST:JST_SH_SM03B-SRSS-TB_1x03-1MP_P1.00mm_Horizontal"
+			(at 134.62 58.42 0)
 			(effects
 				(font (size 1.27 1.27))
 				(hide yes)
 			)
 		)
 		(property "Datasheet" ""
-			(at 45.72 86.36 0)
+			(at 134.62 58.42 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C160403"
+			(at 134.62 58.42 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(pin "1" (uuid "fe467a14-e903-520c-9aa9-6eb3fbda92ae"))
+		(pin "2" (uuid "af5eed36-434b-57e0-b5df-ed4face540a4"))
+		(pin "3" (uuid "20e5a9e7-ac9f-5168-956f-b6ce102d4d3e"))
+		(pin "MP" (uuid "25cf3e48-b3d9-5c80-b9ba-88826ce618d6"))
+		(instances
+			(project "HebuIIDXPico_tt_pad"
+				(path "/75c60990-ae3a-5159-a144-c2baff6ecef6" (reference "J3") (unit 1))
+			)
+		)
+	)
+	(wire
+		(pts (xy 129.54 55.88) (xy 127 55.88))
+		(stroke (width 0) (type default))
+		(uuid "85401a63-9b69-521a-ae36-c8b3cebef6b0")
+	)
+	(label "+5V_TT"
+		(at 127 55.88 180)
+		(effects
+			(font (size 1.27 1.27))
+			(justify right bottom)
+		)
+		(uuid "01e6e218-ff53-5267-b285-ec4d28e46de5")
+	)
+	(wire
+		(pts (xy 129.54 58.42) (xy 127 58.42))
+		(stroke (width 0) (type default))
+		(uuid "a6e26d9a-7846-529b-8a92-100f1ccf0bc9")
+	)
+	(label "TT_LED"
+		(at 127 58.42 180)
+		(effects
+			(font (size 1.27 1.27))
+			(justify right bottom)
+		)
+		(uuid "2c3b384e-2947-5ef9-aa4c-c12e6dba4865")
+	)
+	(wire
+		(pts (xy 129.54 60.96) (xy 127 60.96))
+		(stroke (width 0) (type default))
+		(uuid "b292fba1-748b-5be0-a0c1-0da88ec2625d")
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 127 60.96 270)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "216e8f2d-d5bb-5213-90fa-9d6ee5d921ab")
+		(property "Reference" "#PWR009"
+			(at 127 60.96 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Value" "GND"
+			(at 121.92 60.96 90)
+			(effects
+				(font (size 1.27 1.27))
+				(justify right)
+			)
+		)
+		(property "Footprint" ""
+			(at 127 60.96 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Datasheet" ""
+			(at 127 60.96 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(pin "1" (uuid "a5f59de2-436f-5f43-93c0-6599f9ed7d74"))
+		(instances
+			(project "HebuIIDXPico_tt_pad"
+				(path "/75c60990-ae3a-5159-a144-c2baff6ecef6" (reference "#PWR009") (unit 1))
+			)
+		)
+	)
+	(wire
+		(pts (xy 134.62 66.04) (xy 134.62 68.58))
+		(stroke (width 0) (type default))
+		(uuid "5dd3381e-c894-550f-918a-7e19975b0909")
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 134.62 68.58 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "4803b731-7fa2-5415-8a26-10bc2e96c17c")
+		(property "Reference" "#PWR010"
+			(at 134.62 68.58 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Value" "GND"
+			(at 134.62 74.295 0)
+			(effects
+				(font (size 1.27 1.27))
+			)
+		)
+		(property "Footprint" ""
+			(at 134.62 68.58 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Datasheet" ""
+			(at 134.62 68.58 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(pin "1" (uuid "11133fe3-62a0-5ef8-9411-4035079267b2"))
+		(instances
+			(project "HebuIIDXPico_tt_pad"
+				(path "/75c60990-ae3a-5159-a144-c2baff6ecef6" (reference "#PWR010") (unit 1))
+			)
+		)
+	)
+	(symbol
+		(lib_id "Mechanical:MountingHole")
+		(at 45.72 88.9 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board yes)
+		(dnp yes)
+		(uuid "dd1cffca-4903-53d6-a609-685fd6392cc0")
+		(property "Reference" "H1"
+			(at 48.26 88.265 0)
+			(effects
+				(font (size 1.27 1.27))
+				(justify left)
+			)
+		)
+		(property "Value" "M2"
+			(at 48.26 90.805 0)
+			(effects
+				(font (size 1.27 1.27))
+				(justify left)
+			)
+		)
+		(property "Footprint" "MountingHole:MountingHole_2.2mm_M2"
+			(at 45.72 88.9 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Datasheet" ""
+			(at 45.72 88.9 0)
 			(effects
 				(font (size 1.27 1.27))
 				(hide yes)
@@ -1798,36 +1948,36 @@
 	)
 	(symbol
 		(lib_id "Mechanical:MountingHole")
-		(at 93.98 86.36 0)
+		(at 88.9 88.9 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom no)
 		(on_board yes)
 		(dnp yes)
-		(uuid "539f20af-4821-5fbf-8d3d-9fc5bb4c3d66")
+		(uuid "3a1cc224-5d6b-5092-be8a-ceb37c74ca05")
 		(property "Reference" "H2"
-			(at 96.52 85.725 0)
+			(at 91.44 88.265 0)
 			(effects
 				(font (size 1.27 1.27))
 				(justify left)
 			)
 		)
 		(property "Value" "M2"
-			(at 96.52 88.265 0)
+			(at 91.44 90.805 0)
 			(effects
 				(font (size 1.27 1.27))
 				(justify left)
 			)
 		)
 		(property "Footprint" "MountingHole:MountingHole_2.2mm_M2"
-			(at 93.98 86.36 0)
+			(at 88.9 88.9 0)
 			(effects
 				(font (size 1.27 1.27))
 				(hide yes)
 			)
 		)
 		(property "Datasheet" ""
-			(at 93.98 86.36 0)
+			(at 88.9 88.9 0)
 			(effects
 				(font (size 1.27 1.27))
 				(hide yes)
@@ -1841,99 +1991,99 @@
 	)
 	(rectangle
 		(start 22.86 30.48)
-		(end 170.18 93.98)
+		(end 157.48 97.79)
 		(stroke (width 0.15) (type dash))
 		(fill (type none))
-		(uuid "cba3afaf-4781-5043-9cda-0404f0360146")
+		(uuid "9a9dc57b-5cea-5bc7-a27f-2b7e8adc33cb")
 	)
 	(symbol
 		(lib_id "power:PWR_FLAG")
-		(at 25.4 106.68 0)
+		(at 25.4 111.76 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "1326ef54-b17a-5828-bb0b-c4d17f9c86b9")
-		(property "Reference" "#FLG009"
-			(at 25.4 101.68 0)
+		(uuid "76508486-8bfc-5320-aa35-1876e5b55072")
+		(property "Reference" "#FLG011"
+			(at 25.4 106.76 0)
 			(effects
 				(font (size 1.27 1.27))
 				(hide yes)
 			)
 		)
 		(property "Value" "PWR_FLAG"
-			(at 25.4 102.87 0)
+			(at 25.4 107.95 0)
 			(effects
 				(font (size 1.27 1.27))
 			)
 		)
 		(property "Footprint" ""
-			(at 25.4 106.68 0)
+			(at 25.4 111.76 0)
 			(effects
 				(font (size 1.27 1.27))
 				(hide yes)
 			)
 		)
 		(property "Datasheet" ""
-			(at 25.4 106.68 0)
+			(at 25.4 111.76 0)
 			(effects
 				(font (size 1.27 1.27))
 				(hide yes)
 			)
 		)
-		(pin "1" (uuid "149548c9-fc15-5df2-b184-c6261aa20ce9"))
+		(pin "1" (uuid "caff2f08-530d-5dc0-8a1d-26f3479b87f2"))
 		(instances
 			(project "HebuIIDXPico_tt_pad"
-				(path "/75c60990-ae3a-5159-a144-c2baff6ecef6" (reference "#FLG009") (unit 1))
+				(path "/75c60990-ae3a-5159-a144-c2baff6ecef6" (reference "#FLG011") (unit 1))
 			)
 		)
 	)
 	(wire
-		(pts (xy 25.4 106.68) (xy 25.4 109.22))
+		(pts (xy 25.4 111.76) (xy 25.4 114.3))
 		(stroke (width 0) (type default))
-		(uuid "4c1e66ef-6b49-566c-afa8-f3079aa717c0")
+		(uuid "89e932bc-1135-5fa4-944f-a7821a38968f")
 	)
 	(symbol
 		(lib_id "power:GND")
-		(at 25.4 109.22 0)
+		(at 25.4 114.3 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "95ea7c6d-8b0c-5e20-b4e2-f3ba40ec948f")
-		(property "Reference" "#PWR010"
-			(at 25.4 109.22 0)
+		(uuid "f80dc832-e55b-58bb-af50-99499852e71f")
+		(property "Reference" "#PWR012"
+			(at 25.4 114.3 0)
 			(effects
 				(font (size 1.27 1.27))
 				(hide yes)
 			)
 		)
 		(property "Value" "GND"
-			(at 25.4 114.935 0)
+			(at 25.4 120.015 0)
 			(effects
 				(font (size 1.27 1.27))
 			)
 		)
 		(property "Footprint" ""
-			(at 25.4 109.22 0)
+			(at 25.4 114.3 0)
 			(effects
 				(font (size 1.27 1.27))
 				(hide yes)
 			)
 		)
 		(property "Datasheet" ""
-			(at 25.4 109.22 0)
+			(at 25.4 114.3 0)
 			(effects
 				(font (size 1.27 1.27))
 				(hide yes)
 			)
 		)
-		(pin "1" (uuid "40f1119f-1e58-5aeb-8024-3e272e72ffe4"))
+		(pin "1" (uuid "afa31681-f904-5fb9-bb89-e81df48312de"))
 		(instances
 			(project "HebuIIDXPico_tt_pad"
-				(path "/75c60990-ae3a-5159-a144-c2baff6ecef6" (reference "#PWR010") (unit 1))
+				(path "/75c60990-ae3a-5159-a144-c2baff6ecef6" (reference "#PWR012") (unit 1))
 			)
 		)
 	)

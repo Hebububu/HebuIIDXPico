@@ -214,7 +214,7 @@ class Art:
 
 HIDE_REF = ("H", "FID")                       # 나사 구멍·피듀셜 (투명 케이스로 보임)
 HIDE_REFS = {"main": ("SW12", "SW13", "SW14")}   # 택트: BOOTSEL/GPIO 이름 실크가 대신함
-REF_SHIFT = {"tt_pad": {"J1": (2.5, 0.0), "J2": (0.0, 1.6)}}     # 나사 구멍·핀 번호 '8'과 겹치는 번호만 옮김 (mm)
+REF_SHIFT = {"tt_pad": {"J1": (2.5, 0.0)}}     # 나사 구멍·핀 번호 '8'과 겹치는 번호만 옮김 (mm)
 SILK = (pcbnew.F_SilkS, pcbnew.B_SilkS)
 
 
