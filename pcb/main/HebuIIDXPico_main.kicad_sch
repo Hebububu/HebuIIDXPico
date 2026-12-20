@@ -17602,7 +17602,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "MountingHole:MountingHole_3.2mm_M3"
+		(property "Footprint" "HebuIIDXPico:MountingHole_3.2mm_M3_GoldRing"
 			(at 30.48 584.2 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -17645,7 +17645,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "MountingHole:MountingHole_3.2mm_M3"
+		(property "Footprint" "HebuIIDXPico:MountingHole_3.2mm_M3_GoldRing"
 			(at 43.18 584.2 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -17688,7 +17688,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "MountingHole:MountingHole_3.2mm_M3"
+		(property "Footprint" "HebuIIDXPico:MountingHole_3.2mm_M3_GoldRing"
 			(at 55.88 584.2 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -17731,7 +17731,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "MountingHole:MountingHole_3.2mm_M3"
+		(property "Footprint" "HebuIIDXPico:MountingHole_3.2mm_M3_GoldRing"
 			(at 68.58 584.2 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -17774,7 +17774,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "MountingHole:MountingHole_3.2mm_M3"
+		(property "Footprint" "HebuIIDXPico:MountingHole_3.2mm_M3_GoldRing"
 			(at 81.28 584.2 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -17817,7 +17817,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "MountingHole:MountingHole_3.2mm_M3"
+		(property "Footprint" "HebuIIDXPico:MountingHole_3.2mm_M3_GoldRing"
 			(at 96.52 584.2 0)
 			(effects
 				(font (size 1.27 1.27))

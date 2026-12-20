@@ -2,7 +2,7 @@
 
 입력: 보드 형상 덤프 JSON (art.py), 출력: 금 아트(앞·뒤)와 실크 글자 배치 JSON.
  - 앞면 (A안): 왼쪽 턴테이블에서 번져 나오는 원반 홈 + 로고 (pcb/art_local/, git 제외: 없으면 로고 없이)
-   + Pico 오른쪽 "To." / "#"와 쓰는 밑줄 (2026-12-19, 예전에는 USB-C 양옆 흰 실크)
+   + 7건반 아이콘과 "Designed & Built by / Hebu", "To." / "#"와 쓰는 밑줄 + Ø7.6 구멍 둘레 금 링 (2026-12-20)
  - 뒷면: 깃허브 QR (금)
 금 아트는 '다른 넷 동박·패드·구멍·부품 자리·판 외곽에서 떨어진 GND 영역' 안으로 잘라 낸다.
 좌표: mm, y 위쪽 + (하우징 좌표, KiCad y = 300 − y).
@@ -82,15 +82,30 @@ def turntable_groove(avoid):
 
 
 def name_fields():
-    """앞면 이름·번호 칸: 세리프 글자 + 쓰는 밑줄 (페인트마커). To.의 밑줄은 로고 글자 바닥(y 212.5)과 나란하다.
-    자리: Pico 오른쪽, 틀의 창 안 (x 303~354, y 177~226)에서 앞면 배선이 없는 곳.
-    # 줄은 기둥 구멍 (320, 190, Ø7.6) 바로 위까지 내렸다."""
-    x0, x1, h, line = 304.5, 350.5, 7.0, 0.7
+    """앞면 오른쪽 금박 (2026-12-20): 7건반 아이콘 + 'Designed & Built by / Hebu', 그 아래 To. / # 와 쓰는 밑줄 (페인트마커).
+    Hebu의 바닥선은 로고 바닥선 (y 212.5), 작은 윗줄은 로고의 윗줄 문구와 같은 높이. 건반은 이 기판의 버튼 배열 (흰 4 + 검은 3).
+    자리: USB 배선 (x 280) 오른쪽, 틀의 창 안. # 줄은 기둥 구멍 (320, 190) 링 아래."""
     g = []
-    for s, base in (("To.", 212.5), ("#", 195.2)):
+    for s, h, x, base in (("Hebu", 5.6, 294.5, 212.5), ("Designed & Built by", 1.7, 294.5, 219.8)):
+        g.append(affinity.translate(text(s, h)[0], x, base + h / 2))
+    kx, ky = 283.2, 212.6
+    g += [box(kx + 2.0 * i, ky, kx + 2.0 * i + 1.5, ky + 4.1) for i in range(4)]
+    g += [box(kx + 1.0 + 2.0 * i, ky + 4.8, kx + 2.5 + 2.0 * i, ky + 8.9) for i in range(3)]
+    x0, x1, h, line = 304.5, 350.5, 4.6, 0.6
+    for s, base in (("To.", 199.5), ("#", 180.6)):
         shape_, w = text(s, h)
         g += [affinity.translate(shape_, x0, base + h / 2), box(x0 + w + 2.0, base, x1, base + line)]
     return unary_union(g)
+
+
+DATUM_HOLES = ((230.0, 190.0), (320.0, 190.0), (215.0, 270.0), (331.0, 270.0))     # Ø7.6 위치 기준 구멍 (cad KEY_*_DATUM)
+
+
+def datum_rings(grow=0.0):
+    """Ø7.6 구멍 둘레의 금 링 (폭 1.6, 구멍에서 0.5). 안쪽 벽은 도금하지 않는다: Ø7.3 기둥이 끼워지는 치수를 지킨다.
+    Ø3.2 나사 구멍 6개의 링은 풋프린트 (MountingHole_3.2mm_M3_GoldRing)의 도금 패드가 만든다."""
+    return unary_union([Point(x, y).buffer(5.9 + grow, 64).difference(Point(x, y).buffer(4.3, 64) if not grow else Point(0, 0).buffer(0))
+                        for x, y in DATUM_HOLES])
 
 
 def qr(data, x0, y0, module):
@@ -119,9 +134,9 @@ def main():
     fields = name_fields()
     lost = fields.difference(front_ok).area
     if lost > 0.01:
-        raise SystemExit(f"To./# 칸이 금지 영역에 {lost:.2f} mm² 걸림: 자리를 옮기세요")
-    avoid = box(*logo.bounds).buffer(1.2) if logo is not None else Point(0, 0).buffer(0)
-    front = clean(unary_union([turntable_groove(avoid), fields] + ([logo] if logo is not None else [])), front_ok)
+        raise SystemExit(f"앞면 오른쪽 금박이 금지 영역에 {lost:.2f} mm² 걸림: 자리를 옮기세요")
+    avoid = datum_rings(0.8).union(box(*logo.bounds).buffer(1.2) if logo is not None else Point(0, 0).buffer(0))
+    front = clean(unary_union([turntable_groove(avoid), fields, datum_rings()] + ([logo] if logo is not None else [])), front_ok)
 
     # ---- 뒷면: 깃허브 QR (금). 밑에서 볼 때 바로 읽히게 좌우 뒤집어 둔다
     module = 0.5

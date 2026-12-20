@@ -204,7 +204,7 @@ def main_board():
                                  "포트 B는 포트 A를 키 유닛 중심 기준 180° 돌린 배치 (§3.2)."))
 
     # ---- 나사 구멍 (③ PCB 볼트 M3 ×6, cad KEY_PCB_SCREWS)
-    holes = [Part(f"H{i}", "Mechanical:MountingHole", "M3", "MountingHole:MountingHole_3.2mm_M3", {},
+    holes = [Part(f"H{i}", "Mechanical:MountingHole", "M3", "HebuIIDXPico:MountingHole_3.2mm_M3_GoldRing", {},
                   dnp=True, in_bom=False) for i in range(1, 7)]
     blocks.append(Block("③ PCB 볼트 구멍 M3 ×6", holes, cols=6))
 
