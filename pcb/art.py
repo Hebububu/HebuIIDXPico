@@ -314,6 +314,11 @@ def main():
     a.gold(out["front_copper"], out["front_gold"], pcbnew.F_Cu, pcbnew.F_Mask)
     a.gold(out["back_copper"], out["back_gold"], pcbnew.B_Cu, pcbnew.B_Mask)
 
+    for side, layer in (("F", pcbnew.F_SilkS), ("B", pcbnew.B_SilkS)):      # 외곽 흰 테두리
+        for pts in out["border"][side]:
+            for p, q in zip(pts, pts[1:]):
+                a.line(*p, *q, w=out["border_w"], layer=layer)
+
     # 금 위·QR 둘레의 GND 비아는 뺀다 (금에 구멍이 보이지 않게). 내층 GND 면이 이어 주므로 전기적 영향 없음
     keep_out = [polyset(out["front_copper"]), polyset(out["back_copper"]), polyset(out["back_quiet"])]
     removed = 0

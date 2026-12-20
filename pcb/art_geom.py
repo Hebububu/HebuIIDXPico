@@ -108,6 +108,20 @@ def datum_rings(grow=0.0):
                         for x, y in DATUM_HOLES])
 
 
+BORDER = (0.6, 0.25)     # 흰 실크 테두리: 외곽에서 선 가운데까지, 폭. 외곽까지 0.475, 금 아트(EDGE)까지 0.275 남는다
+
+
+def border(D, side):
+    """판 외곽을 따라가는 흰 실크 테두리 (2026-12-20). 패드 0.3, USB-C 자리에서는 끊는다."""
+    outer = max((Polygon(e) for e in D["edges"] if len(e) > 2), key=lambda p: p.area)
+    d, w = BORDER
+    keep = [Polygon(p).buffer(0.3 + w / 2) for ref, num, net, ln, p in D["pads"] if side in ln and len(p) > 2]
+    keep += [Polygon(p).buffer(w / 2) for ref, ln, p in D["courtyards"] if ln == side and len(p) > 2]
+    g = outer.buffer(-d).exterior.simplify(0.01).difference(unary_union(keep))
+    # 선분으로 그린다 (판만 한 다각형 하나로 넣으면 DRC가 몇 분씩 걸린다). 1mm보다 짧은 토막은 버린다
+    return [list(p.coords) for p in getattr(g, "geoms", [g]) if p.length > 1.0]
+
+
 def qr(data, x0, y0, module):
     q = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M, border=0)
     q.add_data(data)
@@ -164,6 +178,8 @@ def main():
     out["back_gold"] = mapping(back)
     out["front_copper"] = mapping(front.buffer(0.15, join_style=2))
     out["back_copper"] = mapping(back.buffer(0.15, join_style=2))
+    out["border"] = {s: border(D, s) for s in "FB"}
+    out["border_w"] = BORDER[1]
     out["back_quiet"] = mapping(quiet)              # QR 둘레 비움 (실크·비아 금지)
     out["info"] = {"front_area": front.area, "back_area": back.area, "qr_size": size, "qr": [qx, qy],
                    "logo": logo is not None}

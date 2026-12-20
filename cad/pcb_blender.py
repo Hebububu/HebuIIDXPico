@@ -606,9 +606,9 @@ if HDRI.exists():
     env.image = bpy.data.images.load(str(HDRI))
     env.image.pack()
     tc, mp = n.new("ShaderNodeTexCoord"), n.new("ShaderNodeMapping")
-    mp.inputs["Rotation"].default_value = (0, 0, math.radians(70))
+    mp.inputs["Rotation"].default_value = (0, 0, math.radians(250))
     bg = n.new("ShaderNodeBackground")
-    bg.inputs["Strength"].default_value = 0.22
+    bg.inputs["Strength"].default_value = 1.0         # 면광보다 약하면 티가 나지 않는다: 면광을 줄이고 HDRI를 올렸다
     lp, mx = n.new("ShaderNodeLightPath"), n.new("ShaderNodeMixShader")
     l.new(tc.outputs["Generated"], mp.inputs[0])
     l.new(mp.outputs[0], env.inputs[0])
@@ -632,11 +632,11 @@ def area(name, loc, size, power, color=(1, 1, 1), target=(0, 0, 0)):
 
 # 주광: 카메라 반대편의 큰 면광, 금과 마스크에 비친다. 역광: 낮고 긴 푸른 띠, 동박 턱과 납에 가는 하이라이트를 만든다.
 for nm, z, y in (("윗면", 1, 1), ("아랫면", -1, -1)):
-    area(nm + " 주광", (0.5, 4.0 * y, 4.0 * z), (6.0, 1.6), 60, (1, 0.95, 0.89))
-    area(nm + " 역광", (1.2, 5.4 * y, 1.5 * z), (7.0, 0.4), 150, (0.42, 0.68, 1))
-    area(nm + " 스침광", (-4.8, 1.2 * y, 1.4 * z), (0.35, 5.0), 75, (0.5, 0.74, 1))
-    area(nm + " 앞빛", (-2.2, -3.2 * y, 3.8 * z), (0.9, 0.9), 120, (1, 0.86, 0.70))
-    area(nm + " 테두리광", (4.6, 0.2 * y, 1.2 * z), (0.4, 3.6), 45, (1, 0.80, 0.58))
+    area(nm + " 주광", (0.5, 4.0 * y, 4.0 * z), (6.0, 1.6), 33, (1, 0.95, 0.89))
+    area(nm + " 역광", (1.2, 5.4 * y, 1.5 * z), (7.0, 0.4), 82, (0.42, 0.68, 1))
+    area(nm + " 스침광", (-4.8, 1.2 * y, 1.4 * z), (0.35, 5.0), 41, (0.5, 0.74, 1))
+    area(nm + " 앞빛", (-2.2, -3.2 * y, 3.8 * z), (0.9, 0.9), 66, (1, 0.86, 0.70))
+    area(nm + " 테두리광", (4.6, 0.2 * y, 1.2 * z), (0.4, 3.6), 25, (1, 0.80, 0.58))
 
 # ── 카메라 ───────────────────────────────────────────────────
 focus = bpy.data.objects.new("초점", None)
