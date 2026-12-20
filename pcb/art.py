@@ -1,6 +1,6 @@
 """메인 PCB 아트 (KiCad 동봉 Python으로 실행). route_main.py로 배선한 보드에 덧입힌다 (배선은 건드리지 않음).
 
-앞면 (A안, 검은 마스크 + ENIG 금): 왼쪽 턴테이블에서 번져 나오는 원반 홈 + beatmania IIDX 로고 + Pico 오른쪽 To. / # 칸
+앞면 (A안, 검은 마스크 + ENIG 금): 왼쪽 턴테이블에서 번져 나오는 원반 홈 + beatmania IIDX 로고 + 크레딧과 # 칸, 그 아래 To. 칸
   로고는 pcb/art_local/beatmania_iidx_logo.json (git 제외, 공개 저장소에 올리지 않음). 없으면 로고 없이.
 뒷면: 깃허브 QR (금) + 실크 (제목·제작자·주소·기판 번호 칸·라이선스·상표·펌웨어·포고 배열·적층·JLC 번호 자리)
 

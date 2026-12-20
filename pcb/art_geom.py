@@ -2,7 +2,7 @@
 
 입력: 보드 형상 덤프 JSON (art.py), 출력: 금 아트(앞·뒤)와 실크 글자 배치 JSON.
  - 앞면 (A안): 왼쪽 턴테이블에서 번져 나오는 원반 홈 + 로고 (pcb/art_local/, git 제외: 없으면 로고 없이)
-   + 7건반 아이콘과 "Designed & Built by / Hebu", "To." / "#"와 쓰는 밑줄 + Ø7.6 구멍 둘레 금 링 (2026-12-20)
+   + 7건반 아이콘과 "Designed & Built by / Hebu" | "#", 그 아래 "To."와 쓰는 밑줄 + Ø7.6 구멍 둘레 금 링 (2026-12-20)
  - 뒷면: 깃허브 QR (금)
 금 아트는 '다른 넷 동박·패드·구멍·부품 자리·판 외곽에서 떨어진 GND 영역' 안으로 잘라 낸다.
 좌표: mm, y 위쪽 + (하우징 좌표, KiCad y = 300 − y).
@@ -82,17 +82,21 @@ def turntable_groove(avoid):
 
 
 def name_fields():
-    """앞면 오른쪽 금박 (2026-12-20): 7건반 아이콘 + 'Designed & Built by / Hebu', 그 아래 To. / # 와 쓰는 밑줄 (페인트마커).
+    """앞면 오른쪽 금박 (2026-12-20): 7건반 아이콘 + 'Designed & Built by / Hebu' | # 쓰는 칸, 그 아래 To. 와 쓰는 밑줄 (페인트마커).
     Hebu의 바닥선은 로고 바닥선 (y 212.5), 작은 윗줄은 로고의 윗줄 문구와 같은 높이. 건반은 이 기판의 버튼 배열 (흰 4 + 검은 3).
-    자리: USB 배선 (x 280) 오른쪽, 틀의 창 안. # 줄은 기둥 구멍 (320, 190) 링 아래."""
-    g = []
+    자리: USB 배선 (x 280) 오른쪽, 틀의 창 안. #은 크레딧 오른쪽에 세로 구분선을 두고 크레딧 높이 (y 212.5~221.5) 가운데, 줄 끝은 To. 줄과 같은 x."""
+    g, right = [], 0.0
     for s, h, x, base in (("Hebu", 5.6, 294.5, 212.5), ("Designed & Built by", 1.7, 294.5, 219.8)):
-        g.append(affinity.translate(text(s, h)[0], x, base + h / 2))
+        shape_, w = text(s, h)
+        g.append(affinity.translate(shape_, x, base + h / 2))
+        right = max(right, x + w)
     kx, ky = 283.2, 212.6
     g += [box(kx + 2.0 * i, ky, kx + 2.0 * i + 1.5, ky + 4.1) for i in range(4)]
     g += [box(kx + 1.0 + 2.0 * i, ky + 4.8, kx + 2.5 + 2.0 * i, ky + 8.9) for i in range(3)]
-    x0, x1, h, line = 304.5, 350.5, 4.6, 0.6
-    for s, base in (("To.", 199.5), ("#", 180.6)):
+    bar = right + 2.2
+    g.append(box(bar, 212.5, bar + 0.4, 221.5))
+    x1, h, line = 350.5, 4.6, 0.6
+    for s, x0, base in (("To.", 304.5, 199.5), ("#", bar + 2.4, 214.7)):
         shape_, w = text(s, h)
         g += [affinity.translate(shape_, x0, base + h / 2), box(x0 + w + 2.0, base, x1, base + line)]
     return unary_union(g)
