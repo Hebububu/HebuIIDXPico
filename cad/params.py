@@ -45,11 +45,12 @@ MX_HOUSING_TOP = 6.6          # 플레이트 윗면 → 스위치 윗하우징 �
 MX_STEM_PROTRUDE = 3.6        # 하우징 윗면 → 스템 끝
 MX_CROSS = (4.15, 1.25)       # 키캡 십자 소켓 (Cherry 키캡 규격 4.1+0.05 × 1.17, SLA 여유 +0.08)
 CAP_BOSS_D = 6.0              # 키캡 스템 보스 외경 (십자 끝 벽 0.83, JLC 최소 0.8)
-CAP_STEM_GAP = 0.8            # 소켓이 스템보다 깊은 양: 4mm 끝까지 눌러도 천장이 하우징 위 0.4에 머묾
+CAP_STEM_GAP = 0.8            # 소켓이 스템보다 깊은 양
 CAP_ROOF = 1.2                # 키캡 천장 두께
 CAP_WALL = 1.2                # 키캡 치마 두께
-Z_CAP = (Z_PLATE + MX_HOUSING_TOP + MX_STEM_PROTRUDE + CAP_STEM_GAP + CAP_ROOF)   # 키캡 윗면 36.8
-CAP_ABOVE_BEZEL = 1.5
+CAP_RISE = 0.9                # 소켓 천장 위로 키캡을 더 높인 양: 키캡만 높여 베젤·상판·케이스 높이는 그대로 둔다 (2026-12-20)
+Z_CAP = (Z_PLATE + MX_HOUSING_TOP + MX_STEM_PROTRUDE + CAP_STEM_GAP + CAP_ROOF + CAP_RISE)   # 키캡 윗면 37.7
+CAP_ABOVE_BEZEL = 2.4         # 산와 공식 도면(OBSA-45UK)을 축척으로 잰 값 (HARDWARES.md §4.3)
 BEZEL_H = 3.5
 Z_BEZEL = Z_CAP - CAP_ABOVE_BEZEL   # 35.3
 Z_TOP = Z_BEZEL - BEZEL_H     # (c) 아크릴 상판 윗면 31.8
@@ -58,9 +59,14 @@ TOP_EDGE_CH = 2.5             # 아크릴 상판 윗면 바깥 테두리 45° �
 SKIN_T = 0.3
 Z_SKIN = Z_TOP - TOP_T        # 26.8
 Z_CASE = Z_SKIN - SKIN_T      # (b) 케이스 윗면 26.5 (플레이트 위 1.9)
-MAX_TRAVEL = 4.0
-TRAVEL_MARGIN = 0.5
-Z_CAP0 = Z_PLATE + TRAVEL_MARGIN + MAX_TRAVEL  # 키캡 치마 끝 (놓은 상태) 29.1
+# 행정: 스위치가 아니라 키캡 치마가 턱 위 패드에 닿아 멈춘다. 산와 도면의 기계적 행정은 약 1.7이지만,
+# 스피드 스위치 입력 지점이 최대 1.6 (Cherry Speed Silver 1.2 ± 0.4)이라 여유를 두어 2.0으로 한다.
+MAX_TRAVEL = 2.0
+SW_PRETRAVEL_MAX = 1.6        # 쓸 수 있는 스위치의 입력 지점 상한 (일반 MX 2.0 ± 0.6은 맞지 않음)
+STOP_PAD_T = 0.5              # 정지 패드 두께 (점착층 포함). 바꾸면 행정이 바뀐다: 없음 2.5 / 0.5 → 2.0 / 0.8 → 1.7
+STOP_PAD_W = 1.8              # 패드 폭: 우물 앞뒤 끝에 하나씩 (옆벽은 걸쇠 팔이 안으로 휘는 자리라 비운다)
+STOP_PAD_L = {"main": 20.0, "aux": 16.0}
+Z_CAP0 = Z_PLATE + STOP_PAD_T + MAX_TRAVEL  # 키캡 치마 끝 (놓은 상태) 27.1
 
 # ---------------------------------------------------------------- 키 (§4.1, §4.3)
 PANEL_W, PANEL_D = 213.4, 262.2

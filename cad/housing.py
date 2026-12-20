@@ -758,6 +758,7 @@ def stab_stems(x, y, travel=0.0):
 def keycap(x, y, w, d, stabs=False):
     """키캡 (8001, LED 투과): 산와 OBSA-45UK 외형 + MX 십자 소켓.
     - 윗면: 짧은 변(X) 단면이 볼록한 호 (CAP_CROWN_R, 긴 변으로는 곧음), 옆면 수직, 윗모서리 CAP_TOP_CH
+    - 행정: 치마 끝이 턱 위 정지 패드(stop_pads)에 닿아 멈춘다 (MAX_TRAVEL)
     - 치마 두께 CAP_WALL, 천장 CAP_ROOF (호 때문에 가장 얇은 곳 0.85)
     - 스템 보스: 천장 밑에서 스위치 하우징 윗면(놓은 상태)까지. 소켓은 스템보다 CAP_STEM_GAP 깊다
     - stabs=True: 2U 스태빌 보스 2개 (키 세로축 ±STAB_DY)
@@ -776,8 +777,19 @@ def keycap(x, y, w, d, stabs=False):
     centers = [(x, y)] + ([(x, y + s * P.STAB_DY) for s in (-1, 1)] if stabs else [])
     bosses = [cyl(cx, cy, P.CAP_BOSS_D, boss0, roof0 + 0.01) for cx, cy in centers]
     cap = cap.fuse(*bosses)
-    sockets = [cross(cx, cy, *P.MX_CROSS, boss0 - 1, roof0) for cx, cy in centers]
+    sockets = [cross(cx, cy, *P.MX_CROSS, boss0 - 1, boss0 + P.MX_STEM_PROTRUDE + P.CAP_STEM_GAP) for cx, cy in centers]
     return cut(cap, sockets)
+
+
+def stop_pads(x, y, main=True):
+    """행정 정지 패드: 버튼 우물의 앞뒤 끝 턱 위에 붙이는 얇은 띠 2개. 키캡 치마의 짧은 변이 닿는다."""
+    d = P.WELL[1] if main else P.AUX_WELL
+    half = P.STOP_PAD_L["main" if main else "aux"] / 2
+    out = []
+    for s in (-1, 1):
+        a, b = sorted((y + s * (d / 2 - 0.2), y + s * (d / 2 - 0.2 - P.STOP_PAD_W)))
+        out.append(box(x - half, x + half, a, b, P.Z_PLATE, P.Z_PLATE + P.STOP_PAD_T))
+    return out
 
 
 def top_plate(x0, x1, holes, bolt_hole=P.TOP_BOLT_HOLE):
@@ -870,13 +882,16 @@ def build_key_unit(filler_right=True):
     parts += pcb_parts(key_pcb_parts(), {"판": "메인 PCB 1.6", "동박": "메인 PCB 동박 (배선·패드·비아·금 아트)",
                                          "마스크": "메인 PCB 솔더마스크 (검정)", "실크": "메인 PCB 실크 (흰색)"}, 1)
     parts += [
-        ("MX 스위치 ×11", Compound(switches), (0.25, 0.25, 0.3), 1.0, "hw:MX 스위치|11", 2),
+        ("MX 스위치 ×11", Compound(switches), (0.25, 0.25, 0.3), 1.0, "hw:MX 스피드 리니어 스위치 (입력 1.6 이하, 예: Cherry MX2A Speed Silver 1.2/3.4)|11", 2),
         ("2U 스태빌 ×7", Compound(stabs), (0.2, 0.2, 0.2), 1.0, "hw:MX 2U PCB 마운트 스태빌라이저|7", 2),
         ("(b) 상부 케이스 (틀)", key_case(), RESIN, 0.55, "stl:key_case", 2),
         ("투명 시트 또는 스킨 (키)", skin(P.KEY_XA, P.KEY_XB, key_top_holes(z0, z1, skin_sheet=True), P.KEY_TOP_BOLT_HOLE + 0.5), CLEAR, 0.12, "dxf:key_skin", 3),
         ("(c) 아크릴 상판", top_plate(P.KEY_XA, P.KEY_XB, key_top_holes(z0, z1), P.KEY_TOP_BOLT_HOLE), CLEAR, 0.25, "dxf:key_top_acrylic", 4),
         ("버튼 유닛 ×11 (PA12 검정)", Compound([button(x, y) for x, y in P.MAIN_KEYS] + [button(x, y, False) for x, y in P.AUX_KEYS]),
          BUTTON, 1.0, None, 5),          # 낱개 파일은 export()에서 button_main / button_aux
+        *[hw(f"행정 정지 패드 ({label})", [p for x, y in keys for p in stop_pads(x, y, m)], (0.15, 0.15, 0.15),
+             f"실리콘 시트 띠 {P.STOP_PAD_L[k]:g}×{P.STOP_PAD_W:g}×{P.STOP_PAD_T:g} (점착층 포함 두께)", 5)
+          for label, k, keys, m in (("메인", "main", P.MAIN_KEYS, True), ("보조", "aux", P.AUX_KEYS, False))],
         ("키캡 ×7 (8001)", Compound(caps), (0.97, 0.97, 0.97), 0.9, "stl:keycaps_main", 5),
         ("보조 키캡 ×4", Compound(aux_caps), (0.9, 0.3, 0.3), 0.9, "stl:keycaps_aux", 5),
     ]
