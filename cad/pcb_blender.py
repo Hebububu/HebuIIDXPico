@@ -204,7 +204,7 @@ def detail(m, scale, rough=0.0, bump=0.0, color=0.0, bevel=0.0, stretch=(1, 1, 1
 
 
 def led_mat():
-    """SK6812MINI-E: 흰 사출 몸체 가운데에 노르스름한 에폭시 창."""
+    """SK6812MINI-EA 역실장: 노르스름한 에폭시 창은 기판 구멍 속, 앞면(키캡) 쪽에만 있다. 밑면에서는 막힌 흰 몸체만 보인다."""
     m = pbsdf("LED", (0.8, 0.8, 0.76), 0.4)
     nt = m.node_tree
     n, l = nt.nodes, nt.links
@@ -218,15 +218,22 @@ def led_mat():
     l.new(tc.outputs["Generated"], flat.inputs[0])
     l.new(flat.outputs[0], sep.inputs[0])
     win = n.new("ShaderNodeMapRange")
-    win.inputs["From Min"].default_value, win.inputs["From Max"].default_value = 1.12, 1.06
+    win.inputs["From Min"].default_value, win.inputs["From Max"].default_value = 1.02, 0.97
     l.new(sep.outputs["Value"], win.inputs["Value"])
+    xyz, up, lens = n.new("ShaderNodeSeparateXYZ"), n.new("ShaderNodeMath"), n.new("ShaderNodeMath")
+    up.operation, up.inputs[1].default_value = "GREATER_THAN", 0.35     # 창 바닥이 몸체 높이의 0.44에 있다. 밑면 홈은 0.12 아래
+    lens.operation = "MULTIPLY"
+    l.new(tc.outputs["Generated"], xyz.inputs[0])
+    l.new(xyz.outputs["Z"], up.inputs[0])
+    l.new(win.outputs[0], lens.inputs[0])
+    l.new(up.outputs[0], lens.inputs[1])
     mix = n.new("ShaderNodeMix")
     mix.data_type = "RGBA"
     mix.inputs[6].default_value = (0.8, 0.8, 0.76, 1)
     mix.inputs[7].default_value = (0.62, 0.50, 0.22, 1)
-    l.new(win.outputs[0], mix.inputs[0])
+    l.new(lens.outputs[0], mix.inputs[0])
     l.new(mix.outputs[2], b.inputs["Base Color"])
-    l.new(win.outputs[0], b.inputs["Coat Weight"])
+    l.new(lens.outputs[0], b.inputs["Coat Weight"])
     b.inputs["Coat Roughness"].default_value = 0.05
     return m
 

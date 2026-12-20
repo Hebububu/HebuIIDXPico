@@ -21,7 +21,7 @@ from shapely.ops import unary_union
 from text_geom import text
 
 CLR = 0.5          # 금 ↔ 다른 넷 동박·구멍
-EDGE = 1.0         # 금 ↔ 판 외곽
+EDGE = 2.8         # 금 ↔ 판 외곽 (흰 테두리 BORDER 안쪽에서 끝난다)
 GITHUB = "https://github.com/Hebububu/HebuIIDXPico"
 
 
@@ -108,7 +108,7 @@ def datum_rings(grow=0.0):
                         for x, y in DATUM_HOLES])
 
 
-BORDER = (0.6, 0.25)     # 흰 실크 테두리: 외곽에서 선 가운데까지, 폭. 외곽까지 0.475, 금 아트(EDGE)까지 0.275 남는다
+BORDER = (2.0, 0.2)      # 흰 실크 테두리: 외곽에서 선 가운데까지, 폭 (JLC 최소 0.15). 0.6 안쪽은 판 모서리와 구분이 안 됐다. 금 아트(EDGE)까지 0.7 남는다
 
 
 def border(D, side):
