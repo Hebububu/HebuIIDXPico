@@ -39,6 +39,19 @@ def pogo():
     return Compound(children=[barrel.fuse(flange), plunger.fuse(tip)], label="Pogo_SMD_D2.0")
 
 
+def pogo_tht():
+    """Mill-Max 0906-0 (도면): 플랜지 Ø1.829×0.406, 널링 Ø1.626, 몸통 Ø1.499 (밑면에서 2.489까지), 플런저 Ø1.067.
+    자유 높이 3.480을 결합 상태 3.00으로 눌러 그린다. 꼬리 Ø0.432 × 1.753은 판(1.6)을 지나 0.153 나온다."""
+    z = 0.0
+    s = Cylinder(0.9145, 0.406, align=UP).fuse(Pos(0, 0, 0.406) * Cylinder(0.813, 0.711, align=UP),
+                                                Pos(0, 0, 1.0) * Cylinder(0.7495, 1.489, align=UP))
+    r = 1.067 / 2
+    plunger = Pos(0, 0, 2.4) * Cylinder(r, 3.0 - r - 2.4, align=UP) if 3.0 - r > 2.4 else None
+    ball = (Pos(0, 0, 3.0 - r) * Sphere(r)) - (Pos(0, 0, -1.0) * Box(3, 3, 3.3, align=UP))
+    tail = Pos(0, 0, -1.753) * Cylinder(0.216, 1.8, align=UP)
+    return s.fuse(*[q for q in (plunger, ball, tail) if q is not None])
+
+
 def tact():
     body = Box(5.1, 5.1, 0.8, align=UP)
     cap = Pos(0, 0, 0.8) * Box(3.6, 3.6, 0.2, align=UP)
@@ -49,7 +62,7 @@ def tact():
 
 
 if __name__ == "__main__":
-    for name, shape in (("SW_Hotswap_Kailh_MX_B", hotswap_b()), ("Pogo_SMD_D2.0", pogo()),
+    for name, shape in (("SW_Hotswap_Kailh_MX_B", hotswap_b()), ("Pogo_SMD_D2.0", pogo()), ("Pogo_THT_MillMax_0906", pogo_tht()),
                         ("SW_Push_1P1T_XKB_TS-1187A", tact())):
         export_step(shape, OUT / f"{name}.step")
         bb = shape.bounding_box()

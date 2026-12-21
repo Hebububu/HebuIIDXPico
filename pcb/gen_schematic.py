@@ -1,7 +1,7 @@
 """HebuIIDXPico 스키매틱 생성 (HARDWARES.md §5, §6, §7).
 
 보드 3장:
-  main      키 유닛 메인 PCB: Pico, USB-C, MX 핫스왑 소켓 11, 키 LED 11, 탭트 2, 포트 A/B
+  main      키 유닛 메인 PCB: RP2040, USB-C, MX 핫스왑 소켓 11, 키 LED 11, 탭트 2, 포트 A/B
   tt_pad    턴테이블 유닛 패드 보드: 포고 대상 패드 2×8, 센서·LED 링 JST-SH
   tt_sensor 턴테이블 센서 보드: TMAG5273 (원작 펌웨어 주소 0x35)
 
@@ -29,20 +29,30 @@ LCSC = {
     "inv": "C19829592",      # 74LVC1G14GV
     "lsw": "C55136",         # SY6280AAC
     "tvs": "C7420376",       # SRV05-4
-    "pogo": "C2826547",      # BWCD-L3.5W2.0H1.0 (길이 3.5)
+    "pogo": "C20770803",     # Mill-Max 0906-0-15-20-76-14-11-0 (스루홀, 자유 높이 3.48, 중간 행정 0.50 / 60 gf)
     "ldo": "C5446",          # XC6206P332MR
     "tmag": "C3716049",      # TMAG5273A1QDBVR
-    "pico": "C7203002",      # Raspberry Pi Pico (손납땜, DNP)
+    # RP2040과 주변 부품 (2026-12-21 재고 확인)
+    "rp2040": "C2040", "flash": "C97521", "xtal": "C20625731",   # W25Q128JVSIQ, ABM8-272-T3 12 MHz
+    "ldo33": "C82942",       # ME6211C33M5G-N (1 VIN / 2 VSS / 3 CE / 4 NC / 5 VOUT, 입력 최대 6.0 V)
+    "R27_4": "C25100", "R1k_4": "C11702", "R10k_4": "C25744",    # 0402
+    "C15p_4": "C1548", "C100n_4": "C1525", "C1u_4": "C52923",
     "jst3": "C160403",       # JST SM03B-SRSS-TB
     "jst4": "C160404",       # JST SM04B-SRSS-TB
 }
 FP_R = "Resistor_SMD:R_0603_1608Metric"
 FP_C = "Capacitor_SMD:C_0603_1608Metric"
+FP_R0402 = "Resistor_SMD:R_0402_1005Metric"
+FP_C0402 = "Capacitor_SMD:C_0402_1005Metric"
 FP_C0805 = "Capacitor_SMD:C_0805_2012Metric"
 FP_C1206 = "Capacitor_SMD:C_1206_3216Metric"
 FP_SOT5 = "Package_TO_SOT_SMD:SOT-23-5"
 FP_SOT6 = "Package_TO_SOT_SMD:SOT-23-6"
 FP_SOT3 = "Package_TO_SOT_SMD:SOT-23"
+# JLC 라이브러리 풋프린트가 "-BL"(1번 핀 왼쪽 아래)인 SOT-23은 "-BR" 기준인 Fabrication Toolkit 보정(SOT-23 = 180)보다
+# 90도 더 돌려야 한다 (2026-12-20 JLC 미리보기로 확인). 같은 패키지라도 C번호마다 다르니 부품을 바꾸면 다시 확인.
+# "-BR"이라 필요 없는 것: inv (C19829592), tmag (C3716049), ldo (C5446)
+ROT_BL = {"FT Rotation Offset": "90"}
 
 
 def R(ref, val, a, b, code):
@@ -64,7 +74,7 @@ def main_board():
     blocks = []
 
     # ---- MCU / USB
-    gp = {   # Pico GPIO → 넷 (§6, DET는 14/15: 원작 펌웨어가 Hall 보드로 판단하면 18~21을 출력으로 구동함)
+    gp = {   # GPIO → 넷 (§6, DET는 14/15: 원작 펌웨어가 Hall 보드로 판단하면 18~21을 출력으로 구동함)
         0: "BTN_T2", 1: "BTN_T1",
         8: "KEY1", 7: "KEY2", 6: "KEY3", 5: "KEY4", 4: "KEY5", 3: "KEY6", 2: "KEY7",
         12: "AUX1", 11: "AUX2", 10: "AUX3", 9: "AUX4",
@@ -73,42 +83,70 @@ def main_board():
         16: "SDA_A", 17: "SCL_A", 22: "TT_LED_A_IN",
         26: "SDA_B", 27: "SCL_B", 28: "TT_LED_B_IN",
     }
-    pico_pins = {   # Pico 핀 번호 (원작 심볼 PiPico_No_SWD)
-        0: "1", 1: "2", 2: "4", 3: "5", 4: "6", 5: "7", 6: "9", 7: "10", 8: "11", 9: "12", 10: "14",
-        11: "15", 12: "16", 13: "17", 14: "19", 15: "20", 16: "21", 17: "22", 18: "24", 19: "25",
-        20: "26", 21: "27", 22: "29", 26: "31", 27: "32", 28: "34",
-    }
-    nets = {pico_pins[g]: n for g, n in gp.items()}
-    nets.update({p: "GND" for p in ("3", "8", "13", "18", "23", "28", "33", "38")})
-    nets.update({"40": "+5V", "39": NC, "36": "+3V3", "37": NC, "35": NC, "30": NC,
-                 "TP2": "USB_DN", "TP3": "USB_DP", "TP6": "BOOTSEL",
-                 pico_pins[18]: NC, pico_pins[19]: NC, pico_pins[20]: NC, pico_pins[21]: NC})
-    pico = Part("U1", "HebuIIDXPico:PiPico_No_SWD", "Raspberry Pi Pico",
-                "HebuIIDXPico:RPi_Pico_SMD_Pins_No_SWD_TP6", nets, LCSC["pico"], dnp=True,
-                fields={"Note": "손납땜 (JLC 조립 제외)"})
+    # RP2040 QFN-56 핀 번호 (RP2040 데이터시트 Table 636~642와 대조, docs/RP2040_PINCHECK.md)
+    gpio_pin = {g: 2 + g for g in range(8)} | {g: 3 + g for g in range(8, 16)} | {16: 27, 17: 28} \
+        | {g: 11 + g for g in range(18, 22)} | {g: 12 + g for g in range(22, 30)}
+    nets = {str(p): gp.get(g, NC) for g, p in gpio_pin.items()}
+    nets.update({p: "+3V3" for p in ("1", "10", "22", "33", "42", "49", "43", "44", "48")})   # IOVDD, ADC_AVDD, VREG_VIN, USB_VDD
+    nets.update({p: "+1V1" for p in ("23", "50", "45")})       # DVDD ×2, VREG_VOUT: 칩 안 레귤레이터의 1.1 V
+    nets.update({"19": "GND", "57": "GND", "20": "XIN", "21": "XOUT", "24": "SWCLK", "25": "SWDIO", "26": "RUN",
+                 "46": "MCU_DN", "47": "MCU_DP", "51": "QSPI_SD3", "52": "QSPI_SCLK", "53": "QSPI_SD0",
+                 "54": "QSPI_SD2", "55": "QSPI_SD1", "56": "QSPI_SS"})
+    mcu = Part("U1", "MCU_RaspberryPi:RP2040", "RP2040", "Package_DFN_QFN:QFN-56-1EP_7x7mm_P0.4mm_EP3.2x3.2mm",
+               nets, LCSC["rp2040"])
     usb = Part("J1", "HebuIIDXPico:HRO-TYPE-C-31-M-12", "TYPE-C-31-M-12",
                "HebuIIDXPico:HRO-TYPE-C-31-M-12-Assembly",
                {"1": "GND", "12": "GND", "13": "GND", "2": "+5V", "11": "+5V", "4": "CC1", "10": "CC2",
                 "5": "USB_DN", "7": "USB_DN", "6": "USB_DP", "8": "USB_DP", "3": NC, "9": NC}, LCSC["usbc"])
-    blocks.append(Block("MCU · USB-C (뒤쪽 벽)", [pico, usb,
-                                                 R("R1", "5.1k", "CC1", "GND", "R5k1"),
-                                                 R("R2", "5.1k", "CC2", "GND", "R5k1"),
-                                                 C("C1", "22uF", "+5V"), C("C2", "100nF", "+5V"),
-                                                 C("C3", "10uF", "+3V3"),
-                                                 # USB ESD: J1 바로 뒤 밑면. 선마다 I/O 두 핀을 지나가게(흐름 통과) 묶는다:
-                                                 # D+ = 1·6, D− = 3·4 → 쌍이 패키지를 곧게 지나며 가지 없이 클램프
-                                                 Part("U3", "Power_Protection:SRV05-4", "SRV05-4", FP_SOT6,
-                                                      {"1": "USB_DP", "6": "USB_DP", "3": "USB_DN", "4": "USB_DN",
-                                                       "2": "GND", "5": "+5V"}, LCSC["tvs"])], cols=3,
-                        note="USB VBUS = +5V (키 LED·턴테이블 전원은 Pico 다이오드를 거치지 않음). "
-                             "D+/D- 는 Pico 밑면 TP2/TP3로 (원작과 같음), BOOTSEL은 TP6 관통 패드.\n"
+    # MCU부: Raspberry Pi 'Hardware design with RP2040' 최소 설계 (Figure 3~9)와 같은 값
+    def c4(ref, val, a, code):
+        return C(ref, val, a, code=code, fp=FP_C0402)
+
+    def r4(ref, val, a, b, code):
+        return Part(ref, "Device:R_Small", val, FP_R0402, {"1": a, "2": b}, LCSC[code])
+
+    flash = Part("U4", "Memory_Flash:W25Q128JVS", "W25Q128JVSIQ", "Package_SO:SOIC-8_5.3x5.3mm_P1.27mm",
+                 {"1": "QSPI_SS", "2": "QSPI_SD1", "3": "QSPI_SD2", "4": "GND", "5": "QSPI_SD0", "6": "QSPI_SCLK",
+                  "7": "QSPI_SD3", "8": "+3V3"}, LCSC["flash"])
+    xtal = Part("Y1", "Device:Crystal_GND24", "12MHz ABM8-272-T3", "Crystal:Crystal_SMD_3225-4Pin_3.2x2.5mm",
+                {"1": "XIN", "2": "GND", "3": "XTAL_R", "4": "GND"}, LCSC["xtal"])
+    ldo = Part("U5", "Regulator_Linear:ME6211C33M5", "ME6211C33M5G", FP_SOT5,
+               {"1": "+5V", "2": "GND", "3": "+5V", "4": NC, "5": "+3V3"}, LCSC["ldo33"], fields=ROT_BL)
+    tps = [Part(f"TP{i}", "Connector:TestPoint", n, "TestPoint:TestPoint_Pad_D1.0mm", {"1": n}, in_bom=False)
+           for i, n in enumerate(("SWCLK", "SWDIO", "RUN", "GND"), 1)]
+    blocks.append(Block("MCU · RP2040 (윗면 가운데)",
+                        [mcu, flash, xtal, ldo,
+                         r4("R4", "27", "MCU_DP", "USB_DP", "R27_4"), r4("R5", "27", "MCU_DN", "USB_DN", "R27_4"),
+                         r4("R6", "1k", "XOUT", "XTAL_R", "R1k_4"),
+                         r4("R7", "1k", "BOOTSEL", "QSPI_SS", "R1k_4"), r4("R8", "10k", "+3V3", "QSPI_SS", "R10k_4"),
+                         c4("C50", "15pF", "XIN", "C15p_4"), c4("C51", "15pF", "XTAL_R", "C15p_4"),
+                         c4("C52", "1uF", "+3V3", "C1u_4"), c4("C53", "1uF", "+1V1", "C1u_4"),
+                         c4("C54", "100nF", "+1V1", "C100n_4"), c4("C55", "100nF", "+1V1", "C100n_4"),
+                         *[c4(f"C{n}", "100nF", "+3V3", "C100n_4") for n in range(56, 63)],
+                         C("C63", "10uF", "+5V"), C("C64", "10uF", "+3V3"), *tps], cols=4,
+                        note="C52 = VREG_VIN(44)·ADC_AVDD(43), C53 = VREG_VOUT(45), C54·C55 = DVDD 50·23, C56 = 48·49, "
+                             "C57 = 1, C58 = 10, C59 = 22, C60 = 33, C61 = 42, C62 = 플래시.\n"
+                             "+1V1은 칩 안 레귤레이터의 출력이다: 3.3 V에 연결하면 안 된다. "
                              "GPIO 18~21은 비워 둔다: 원작 펌웨어는 Hall 보드로 판단하면 이 핀을 출력으로 구동한다."))
+    blocks.append(Block("USB-C (뒤쪽 벽)", [usb,
+                                         R("R1", "5.1k", "CC1", "GND", "R5k1"),
+                                         R("R2", "5.1k", "CC2", "GND", "R5k1"),
+                                         C("C1", "22uF", "+5V"), C("C2", "100nF", "+5V"),
+                                         C("C3", "10uF", "+3V3"),
+                                         # USB ESD: J1 바로 뒤 밑면. 선마다 I/O 두 핀을 지나가게(흐름 통과) 묶는다:
+                                         # D+ = 1·6, D− = 3·4 → 쌍이 패키지를 곧게 지나며 가지 없이 클램프
+                                         Part("U3", "Power_Protection:SRV05-4", "SRV05-4", FP_SOT6,
+                                              {"1": "USB_DP", "6": "USB_DP", "3": "USB_DN", "4": "USB_DN",
+                                               "2": "GND", "5": "+5V"}, LCSC["tvs"], fields=ROT_BL)], cols=3,
+                        note="USB VBUS = +5V → LDO U5 → +3V3. D+/D-는 27Ω(R4·R5)을 거쳐 RP2040으로."))
 
     # ---- 키 소켓 (스위치는 사용자가 꽂음: BOM에는 소켓만)
     keys = []
     # 풋프린트 원점 = MX 스위치 중심, JLC CPL은 소켓 몸통 중심 (gen_footprints SOCKET_BODY 가운데).
     # Fabrication Toolkit 오프셋 (밑면·회전 270에서 CPL에 (−3.95, −0.75)로 들어감, 2026-12-18 Codex 지적)
-    sock = {"FT Position Offset": "0.75,3.95"}
+    # 회전 180: 소켓은 핀·패드가 점대칭이라 뒤집혀도 맞아 보이지만, 몸통의 오목한 쪽이 스위치 가운데 기둥(Ø4)을 향해야 한다
+    # (2026-12-20 JLC 미리보기에서 11개 모두 몸통이 가운데 구멍을 가림)
+    sock = {"FT Position Offset": "0.75,3.95", "FT Rotation Offset": "180"}
     for i in range(7):
         keys.append(Part(f"SW{i + 1}", "Switch:SW_Push", f"KEY{i + 1} MX hotswap",
                          "HebuIIDXPico:SW_MX_Hotswap_2U_Stab", {"1": f"KEY{i + 1}", "2": "GND"}, LCSC["socket"],
@@ -124,8 +162,8 @@ def main_board():
     keys.append(Part("SW14", "Switch:SW_Push", "BOOTSEL", "Button_Switch_SMD:SW_Push_1P1T_XKB_TS-1187A",
                      {"1": "BOOTSEL", "2": "GND"}, LCSC["tact"]))
     blocks.append(Block("키 (MX 5핀 핫스왑 소켓, PCB 밑면) · 탭트 (밑면)", keys, cols=7,
-                        note="메인 KEY1~7: 2U PCB 마운트 스태빌 구멍 포함. 풀업은 Pico 내부. 스위치는 미포함 (사용자가 꽂음).\n"
-                             "탭트 3개는 밑판 구멍(x 226/236/246)으로 누름: SW14 BOOTSEL(Pico TP6, 예비 복구용), "
+                        note="메인 KEY1~7: 2U PCB 마운트 스태빌 구멍 포함. 풀업은 RP2040 내부. 스위치는 미포함 (사용자가 꽂음).\n"
+                             "탭트 3개는 밑판 구멍(x 226/236/246)으로 누름: SW14 BOOTSEL(1k → 플래시 CS), "
                              "SW12 GPIO1, SW13 GPIO0 (원작 SW12/13)."))
 
     # ---- 키 LED: GPIO13 → 5V 버퍼 → 33Ω → 체인 (원작 BUTTON_RGB_MAP {6,0,5,1,4,2,3,7,8,9,10} 순서 유지)
@@ -133,7 +171,7 @@ def main_board():
     chain = [f"D{k}" for k in order] + ["D8", "D9", "D10", "D11"]
     led_parts = [
         Part("U2", "74xGxx:74AHCT1G125", "74AHCT1G125", FP_SOT5,
-             {"1": "GND", "2": "KEY_LED_IN", "3": "GND", "4": "KEY_LED_BUF", "5": "+5V"}, LCSC["buf"]),
+             {"1": "GND", "2": "KEY_LED_IN", "3": "GND", "4": "KEY_LED_BUF", "5": "+5V"}, LCSC["buf"], fields=ROT_BL),
         C("C4", "100nF", "+5V"),
         R("R3", "33", "KEY_LED_BUF", "KEY_LED_D0", "R33"),
     ]
@@ -165,7 +203,7 @@ def main_board():
             R(f"R{r + 3}", "47", f"SCL_{p}", f"P_SCL_{p}", "R47"),
             # TT LED: 3.3V → 5V 버퍼 (+5V_TT로 전원: 끊기면 버퍼도 꺼짐) → 33Ω
             Part(f"U{u}", "74xGxx:74AHCT1G125", "74AHCT1G125", FP_SOT5,
-                 {"1": "GND", "2": f"TT_LED_{p}_IN", "3": "GND", "4": f"TT_LED_{p}_BUF", "5": V}, LCSC["buf"]),
+                 {"1": "GND", "2": f"TT_LED_{p}_IN", "3": "GND", "4": f"TT_LED_{p}_BUF", "5": V}, LCSC["buf"], fields=ROT_BL),
             C(f"C{c}", "100nF", V),
             R(f"R{r + 4}", "33", f"TT_LED_{p}_BUF", f"P_LED_{p}", "R33"),
             # DET: 풀업 10k, GPIO 감시(1k), RC 100k·1µF ≈ 0.1s → 슈미트 인버터 → 부하 스위치 EN
@@ -178,7 +216,7 @@ def main_board():
             C(f"C{c + 2}", "100nF", "+3V3"),
             # 전류 제한 부하 스위치 (폴리퓨즈 + 로드 스위치 대신): I_LIM = 6800 / 6.8k ≈ 1A
             Part(f"U{u + 2}", "HebuIIDXPico:SY6280AAC", "SY6280AAC", FP_SOT5,
-                 {"5": "+5V", "4": f"TT_EN_{p}", "3": f"ISET_{p}", "1": V, "2": "GND"}, LCSC["lsw"]),
+                 {"5": "+5V", "4": f"TT_EN_{p}", "3": f"ISET_{p}", "1": V, "2": "GND"}, LCSC["lsw"], fields=ROT_BL),
             R(f"R{r + 8}", "6.8k", f"ISET_{p}", "GND", "R6k8"),
             C(f"C{c + 3}", "10uF", V),
             C(f"C{c + 4}", "1uF", "+5V"),          # 부하 스위치 VIN 바로 옆 입력 커패시터 (TI SLVA959 §5.3)
@@ -186,7 +224,7 @@ def main_board():
             # 포고에서 TVS 패드까지 비아·분기 없이 곧게 (TI SLVA680 §2). 1·3 = 왼쪽 열(포고 쪽), 4·6 = 오른쪽 열
             Part(f"U{u + 3}", "Power_Protection:SRV05-4", "SRV05-4", FP_SOT6,
                  {"1": f"P_SCL_{p}", "2": "GND", "3": f"P_SDA_{p}", "4": f"DET_{p}", "5": "+5V",
-                  "6": f"P_LED_{p}"}, LCSC["tvs"]),
+                  "6": f"P_LED_{p}"}, LCSC["tvs"], fields=ROT_BL),
         ]
         pogo_net = {"GND": "GND", "TT_LED": f"P_LED_{p}", "SCL": f"P_SCL_{p}", "SDA": f"P_SDA_{p}",
                     "DET": f"DET_{p}", "+5V_TT": V}
@@ -195,7 +233,7 @@ def main_board():
             for row in (1, 2):
                 n = (col - 1) * 2 + row
                 pogos.append(Part(f"J{k['j'] + n - 1}", "HebuIIDXPico:PogoPin", f"{p}{col}.{row} {sig}",
-                                  "HebuIIDXPico:Pogo_SMD_D2.0", {"1": pogo_net[sig]}, LCSC["pogo"]))
+                                  "HebuIIDXPico:Pogo_THT_MillMax_0906", {"1": pogo_net[sig]}, LCSC["pogo"]))
         blocks.append(Block(f"포트 {p} ({k['side']}) — 보호·전원·버퍼", parts, cols=6,
                             note=f"GPIO: SDA {16 if p == 'A' else 26} / SCL {17 if p == 'A' else 27} / "
                                  f"LED {22 if p == 'A' else 28} / DET 감시 {14 if p == 'A' else 15}. "
@@ -272,9 +310,9 @@ BOARDS = {"main": main_board, "tt_pad": tt_pad_board, "tt_sensor": tt_sensor_boa
 
 # 프로젝트 라이브러리 표: 전역 표가 없는 환경(kicad-cli 포함)에서도 열리도록 쓰는 기본 라이브러리도 넣는다
 STOCK_SYM = ["power", "Device", "Switch", "74xGxx", "Power_Protection", "Regulator_Linear",
-             "Sensor_Magnetic", "Connector_Generic", "Connector_Generic_MountingPin", "Mechanical"]
+             "MCU_RaspberryPi", "Memory_Flash", "Connector", "Sensor_Magnetic", "Connector_Generic", "Connector_Generic_MountingPin", "Mechanical"]
 STOCK_FP = ["Resistor_SMD", "Capacitor_SMD", "Package_TO_SOT_SMD", "Button_Switch_SMD", "MountingHole", "Fiducial",
-            "Connector_Wire", "Connector_JST", "LED_SMD"]
+            "Connector_Wire", "Connector_JST", "LED_SMD", "Package_DFN_QFN", "Package_SO", "Crystal", "TestPoint"]
 
 
 def lib_table(kind, own, stock, pattern):
@@ -304,6 +342,9 @@ def write_project(board, sheet, blocks, width):
 
 if __name__ == "__main__":
     widths = {"main": 780.0, "tt_pad": 250.0, "tt_sensor": 250.0}
+    import sys
     for b, fn in BOARDS.items():
+        if sys.argv[1:] and b not in sys.argv[1:]:      # 이름을 주면 그 보드만
+            continue
         sh, blocks = fn()
         print(write_project(b, sh, blocks, widths[b]))

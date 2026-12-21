@@ -4,7 +4,7 @@
   전역(하우징): X 왼쪽→오른쪽, Y 앞(0)→뒤(285), 단위 mm, Y가 위로
   KiCad: kx = X, ky = 300 - Y (Y 반전)
 
-윗면(F.Cu)에는 Pico, USB-C, MX 스위치(사용자가 꽂음)만 온다: 하우징 케이스가 PCB 위 0.5부터 꽉 차 있다.
+윗면(F.Cu)에는 RP2040 회로 (배치는 pcb/mcu.py), USB-C, MX 스위치(사용자가 꽂음)만 온다: 하우징 케이스가 PCB 위 0.5부터 꽉 차 있다.
 나머지 SMD 부품(핫스왑 소켓, 키 LED, 포고, 수동 부품, IC, 탭트)은 모두 밑면(B.Cu, 소켓 간격 3mm 안).
 
 사용: "%LOCALAPPDATA%\\Programs\\KiCad\\10.0\\bin\\python.exe" pcb/gen_layout.py [main|tt_pad|tt_sensor]
@@ -23,6 +23,7 @@ import pcbnew
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "cad"))
+import mcu                             # noqa: E402  (RP2040 회로 배치·배선)
 import params as P                     # noqa: E402  (하우징 치수)
 from sexpr import find, find_all, parse  # noqa: E402
 
@@ -415,8 +416,12 @@ def add_ground_planes(board):
         zone.SetLocalClearance(pcbnew.FromMM(0.3))
         zone.SetMinThickness(pcbnew.FromMM(0.25))
         zone.SetPadConnection(pcbnew.ZONE_CONNECTION_FULL)
+        zone.SetThermalReliefGap(pcbnew.FromMM(0.3))          # 포고 GND 핀 (패드별 서멀 릴리프)
+        zone.SetThermalReliefSpokeWidth(pcbnew.FromMM(0.4))
         zone.SetIslandRemovalMode(pcbnew.ISLAND_REMOVAL_MODE_ALWAYS)
         board.Add(zone)
+    mcu.add_island(board)                                     # In2 가운데의 +3V3 섬
+    mcu.add_xtal_ground(board)                                # 크리스털 둘레 윗면 GND
 
 
 # 포트 A 회로 배치 (전역 좌표, 밑면). 포트 B는 이것을 키 유닛 중심 기준 180° 돌린 자리.
@@ -473,14 +478,15 @@ def main_board():
 
     # ---- MCU / USB (윗면), 탭트(밑면)
     px, py = P.PICO_XY
-    b.place("U1", px, py, rot=270)                        # Pico: 핀 1~20 줄이 위, TP2/TP3(USB)가 오른쪽 끝
+    for ref, (x, y, r) in mcu.PARTS.items():              # RP2040 회로: 칩 글자가 앞에서 똑바로
+        b.place(ref, x, KY0 - y, rot=r)
     b.place("J1", P.USB_X, P.DEPTH - P.WALL, rot=180)     # USB-C 입이 뒤쪽 벽으로
     b.place("R1", P.USB_X + 5.0, 271.0, rot=90, back=True)  # CC1
     b.place("R2", P.USB_X - 5.0, 271.0, rot=90, back=True)  # CC2
     b.place("C1", P.USB_X + 10.0, 273.0, rot=90, back=True)
     b.place("C2", P.USB_X + 13.5, 273.0, rot=90, back=True)
     b.place("U3", P.USB_X + 0.4, 264.0, rot=270, back=True)  # USB ESD: D+/D−가 밑면 구간에서 패드를 곧게 지나감
-    b.place("C3", 302.0, py - 14.0, rot=90, back=True)       # +3V3: 모듈 오른쪽 아래 (밑면 키 다발 자리를 비움)
+    b.place("C3", 302.0, py - 14.0, rot=90, back=True)       # +3V3: MCU 회로 오른쪽 아래
     tact_ref = {"BOOTSEL": "SW14", "GPIO1": "SW12", "GPIO0": "SW13"}
     for name, x, y in P.TACTS:
         b.place(tact_ref[name], x, y, rot=0, back=True)
@@ -501,9 +507,15 @@ def main_board():
             b.place(f"J{100 + n}", x, y, back=True)
             bx, by = rot180(x, y)
             b.place(f"J{200 + n}", bx, by, back=True)
-    for ref, fp in b.fps.items():                  # 포고 패드는 면에 통째로 연결 (전류, 촘촘한 배열에서 열 스포크 부족)
+    for ref, fp in b.fps.items():                  # 스루홀 포고: GND 핀은 서멀 릴리프 (면이 열을 빼앗아 납이 덜 차는 것을 막음)
         if ref[:2] in ("J1", "J2") and len(ref) == 4:
             for pad in fp.Pads():
+                pad.SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_THERMAL if pad.GetNetname() == "GND"
+                                           else pcbnew.ZONE_CONNECTION_FULL)
+
+    for ref in ("U10", "U20"):                     # 버퍼 GND: 배선 사이에 끼어 스포크가 1개만 남는다 → 통째로
+        for pad in b.fps[ref].Pads():
+            if pad.GetNumber() == "3":
                 pad.SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_FULL)
 
     # ---- 피듀셜 (JLCPCB 양면 Standard PCBA: 면마다 3개, 1mm 구리 + 2mm 마스크, 판 가장자리에서 3.35 이상)
@@ -524,7 +536,7 @@ def main_board():
             pad.SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_FULL)
 
     import copper
-    done, fail = copper.gnd_fanout(b.board, avoid_fps=("U1", "J1"))
+    done, fail = copper.gnd_fanout(b.board, avoid_fps=("U1", "J1"), skip_refs=mcu.PARTS)
     print(f"GND 팬아웃 비아: {done} (실패 {fail})")
     b.gnd_zones()
     add_ground_planes(b.board)
@@ -556,7 +568,7 @@ def tt_pad_board():
 
 # ------------------------------------------------------------------ 턴테이블 센서 보드 (23 × 23, 받침 기둥 선반)
 def tt_sensor_board():
-    """윗면: TMAG5273 (중심 = 회전축) + 100nF. 밑면: LDO, 47µF ×2, 1µF ×2, JST-SH 4핀 (입이 앞쪽 가장자리)."""
+    """윗면: TMAG5273 (중심 = 회전축) + 100nF. 밑면: LDO, 47µF ×2, 1µF ×2, JST-SH 4핀 (앞쪽 가장자리에서 +Y 축 중심 방향으로 열림)."""
     b = Builder(HERE / "tt_sensor" / "HebuIIDXPico_tt_sensor.kicad_sch")
     x, y = 0.0, YC
     h = P.SENSOR_BOARD[0] / 2

@@ -34,7 +34,8 @@ bpy.ops.import_scene.gltf(filepath=str(OUT / "main.glb"))
 # 메시마다 변환을 적용해 보드 중심을 원점으로
 bpy.context.view_layer.update()
 meshes = [o for o in sc.objects if o.type == "MESH"]
-body = next(o for o in meshes if any(m and m.name == "mat_29" for m in o.data.materials))
+last = max((m for m in bpy.data.materials if m.name.startswith("mat_")), key=lambda m: int(m.name[4:]))     # 판 = 마지막 재질
+body = next(o for o in meshes if any(m == last for m in o.data.materials))
 pts = [body.matrix_world @ v.co for v in body.data.vertices]
 lo = Vector(min(p[i] for p in pts) for i in range(3))
 hi = Vector(max(p[i] for p in pts) for i in range(3))
@@ -59,10 +60,38 @@ W, H, T = ((hi - lo) * S)
 print("board", W, H, T, len(meshes))
 
 
+# glTF 재질 번호는 부품 구성이 바뀌면 밀린다. 아래 코드가 쓰는 번호로 맞춘다: 끝 7개(동박·패드·실크·마스크·판)는 순서로, 나머지는 색으로
+COLOR_ID = {(0.93, 0.75, 0.32): 1, (0.78, 0.78, 0.78): 2, (0.65, 0.64, 0.57): 14, (0.12, 0.06, 0.04): 15, (0.78, 0.77, 0.63): 16,
+            (0.02, 0.02, 0.02): 18, (0.44, 0.4, 0.32): 20, (0.76, 0.76, 0.76): 21, (0.19, 0.19, 0.19): 22, (0.71, 0.5, 0.21): 30}
+
+
+def renumber():
+    mats = sorted((m for m in bpy.data.materials if m.name.startswith("mat_")), key=lambda m: int(m.name[4:]))
+    plan = []
+    for k, m in enumerate(mats):
+        c = tuple(round(v, 2) for v in m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value[:3])
+        used = {ref[o][:1] for o in meshes if m.name in [s.material.name for s in o.material_slots if s.material]}
+        if k >= len(mats) - 7:
+            i = 23 + k - (len(mats) - 7)
+        elif c == (0.01, 0.01, 0.01):
+            i = 17 if "R" in used else 5               # 저항 보호 유리 / 커넥터 수지
+        else:
+            i = COLOR_ID[c]
+        plan.append((m, i))
+        print("재질", m.name, c, "".join(sorted(used)), "→", i)
+    for m, i in plan:
+        m.name = f"tmp_{i}"
+    n = {}
+    for m, i in plan:                                  # 같은 번호가 여럿이면 mat_18, mat_18.001 ...
+        n[i] = n.get(i, -1) + 1
+        m.name = f"mat_{i}" + (f".{n[i]:03d}" if n[i] else "")
+
+
 def by_mat(*names):
     return [o for o in meshes if any(m and m.name in names for m in o.data.materials)]
 
 
+renumber()
 copper = by_mat("mat_23", "mat_24")
 pad_objs = by_mat("mat_24")
 
@@ -307,42 +336,6 @@ def mask_mat(side, im):
     return m
 
 
-# ── 피코: 검은 마스크 + 흰 실크 로고 (로고 파일은 git 제외, 없으면 로고 없이) ─────────
-PICO_LOGO = ROOT / "pcb" / "art_local" / "raspberry_pi_logo.json"     # 높이 1, 중심 원점인 윤곽 목록
-
-
-def black_pico(silk):
-    black = detail(pbsdf("피코 마스크", (0.006, 0.006, 0.007), 0.33), 0.12, rough=0.012, bump=0.0003)
-    pcb = []
-    for o in bpy.context.scene.objects:
-        if o.type == "MESH":
-            for s in o.material_slots:
-                if s.material and s.material.name.split(".")[0] == "mat_4":
-                    s.material = black
-                    pcb.append(o)
-    if not PICO_LOGO.exists() or not pcb:
-        print("피코 로고 없이 진행")
-        return
-    co = [v.co for o in pcb for v in o.data.vertices]
-    x0, x1 = min(c.x for c in co), max(c.x for c in co)
-    y0, y1 = min(c.y for c in co), max(c.y for c in co)
-    cu = bpy.data.curves.new("피코 로고", "CURVE")
-    cu.dimensions, cu.fill_mode = "2D", "BOTH"
-    cu.extrude = 0.00005                          # 실크 두께 10 um
-    for ring in json.loads(PICO_LOGO.read_text()):
-        sp = cu.splines.new("POLY")
-        sp.points.add(len(ring) - 1)
-        for p, (x, y) in zip(sp.points, ring):
-            p.co = (x * 0.08, y * 0.08, 0, 1)     # 높이 8 mm
-        sp.use_cyclic_u = True
-    cu.materials.append(silk)
-    o = bpy.data.objects.new("피코 로고", cu)
-    bpy.context.scene.collection.objects.link(o)
-    # USB 반대편 빈 자리: 피코 중심에서 15.3 mm
-    o.location = ((x0 + x1) / 2 - 0.153, (y0 + y1) / 2, max(c.z for c in co) + 0.00006)
-    print("pico", x0, x1, y0, y1, o.location)
-
-
 top, bot = relief("top"), relief("bottom")
 gold = detail(pbsdf("금도금", (1.0, 0.58, 0.17), 0.3, 1.0), 0.05, rough=0.025, bump=0.0003)
 gold_pin = detail(pbsdf("금 접점", (1.0, 0.62, 0.22), 0.18, 1.0), 0.3, rough=0.05)
@@ -364,7 +357,7 @@ NEW = {
     16: detail(pbsdf("저항 알루미나", (0.80, 0.79, 0.74), 0.55), 0.06, rough=0.08, color=0.06, bevel=0.03),
     17: detail(pbsdf("저항 보호 유리", (0.010, 0.010, 0.012), 0.22, coat=0.4), 0.2, rough=0.05, bump=0.004),
     18: mold, 19: lead, 20: etch, 21: led_mat(), 22: lead, 23: gold, 24: gold, 25: silk, 26: silk,
-    27: masks["top"], 28: masks["bottom"], 29: fr4_mat(),
+    27: masks["top"], 28: masks["bottom"], 29: fr4_mat(), 30: gold,
 }
 for o in meshes:
     size = sorted(round((max(v.co[i] for v in o.data.vertices) - min(v.co[i] for v in o.data.vertices)) / MM, 1)
@@ -512,13 +505,12 @@ for o in list(meshes):
     a = Vector(min(c[i] for c in co) for i in range(3))
     b = Vector(max(c[i] for c in co) for i in range(3))
     c, d = (a + b) / 2, (b - a) / MM
-    if re.fullmatch(r"R\d+", ref[o]) and eia96(values.get(ref[o], "")):
+    if re.fullmatch(r"R\d+", ref[o]) and max(d.x, d.y) > 1.3 and eia96(values.get(ref[o], "")):      # 0402에는 각인이 없다
         up = c.z > 0
         label(eia96(values[ref[o]]), (c.x, c.y, b.z + 0.004 * MM if up else a.z - 0.004 * MM), 0.5, up, d.y > d.x, silk)
     if ref[o] == "U1" and abs(d.x - 7) < 0.1 and abs(d.y - 7) < 0.1:
         label("RP2040", (c.x, c.y + 0.8 * MM, b.z + 0.004 * MM), 1.35, True, False, etch)
         label("Raspberry Pi", (c.x, c.y - 0.7 * MM, b.z + 0.004 * MM), 0.8, True, False, etch)
-black_pico(silk)
 
 
 # ── 스위치 ×11, 2U 스태빌 ×7 (메시는 cad/pcb_switch_models.py, 없으면 보드만) ─────────

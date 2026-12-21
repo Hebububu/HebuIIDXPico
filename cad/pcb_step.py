@@ -64,9 +64,10 @@ def _step(board: str) -> Path:
 COPPER = ("_copper", "_pad", "_via")
 
 
-def board(board: str, z_bottom: float, groups: dict[str, str], other: str | None):
+def board(board: str, z_bottom: float, groups: dict[str, str], other: str | None, top_other: str | None = None):
     """보드 하나 → [(이름, 모양)]. 판, 동박("동박"), 부품 무리 순.
-    groups: STEP 부품 이름의 앞부분 → 하우징 부품 이름. other: 나머지 부품을 모을 이름 (None이면 버림)."""
+    groups: STEP 부품 이름의 앞부분 → 하우징 부품 이름. other: 나머지 부품을 모을 이름 (None이면 버림).
+    top_other: 윗면의 나머지 부품 이름 (None이면 other와 같이)."""
     step = import_step(_step(board))
     plate = None
     found: dict[str, list] = {}
@@ -85,10 +86,10 @@ def board(board: str, z_bottom: float, groups: dict[str, str], other: str | None
             continue
         top = child.bounding_box(optimal=False).min.Z > TOP_SEAT - 0.05
         dz = z_bottom + (P.PCB_T - TOP_SEAT if top else -BOTTOM_SEAT)
-        key = next((v for k, v in groups.items() if name.startswith(k)), other)
+        key = next((v for k, v in groups.items() if name.startswith(k)), top_other if top and top_other else other)
         if key:
             found.setdefault(key, []).append(child.moved(Location((0, KY0, dz))))
     if plate is None:
         raise SystemExit(f"{board} STEP에 판 몸체가 없음")
-    order = list(dict.fromkeys(["동박", "마스크", "실크", *groups.values(), *([other] if other else [])]))
+    order = list(dict.fromkeys(["동박", "마스크", "실크", *([top_other] if top_other else []), *groups.values(), *([other] if other else [])]))
     return [("판", plate)] + [(k, Compound(children=found[k])) for k in order if k in found]

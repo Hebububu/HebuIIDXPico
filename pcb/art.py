@@ -23,6 +23,8 @@ from pathlib import Path
 import pcbnew
 
 HERE = Path(__file__).parent
+sys.path.insert(0, str(HERE))
+from mcu import PARTS as MCU_PARTS  # noqa: E402
 PCB = Path(os.environ.get("ART_PCB", HERE / "main" / "HebuIIDXPico_main.kicad_pcb"))      # ART_PCB: 사본에서 미리보기
 LOGO = HERE / "art_local" / "beatmania_iidx_logo.json"
 KY0 = 300.0
@@ -213,7 +215,7 @@ class Art:
 
 
 HIDE_REF = ("H", "FID")                       # 나사 구멍·피듀셜 (투명 케이스로 보임)
-HIDE_REFS = {"main": ("SW12", "SW13", "SW14")}   # 택트: BOOTSEL/GPIO 이름 실크가 대신함
+HIDE_REFS = {"main": ("SW12", "SW13", "SW14", *MCU_PARTS)}   # 택트·시험 패드: 이름 실크가 대신함. RP2040 회로: 0402라 번호가 서로 겹친다
 REF_SHIFT = {"tt_pad": {"J1": (2.5, 0.0)}}     # 나사 구멍·핀 번호 '8'과 겹치는 번호만 옮김 (mm)
 SILK = (pcbnew.F_SilkS, pcbnew.B_SilkS)
 
@@ -332,6 +334,8 @@ def main():
     info = out["info"]
     back_silk(a, (info["qr"][0], info["qr"][1], info["qr_size"]))
     print("세리프 부품 번호:", serif_refs(a, "main"))
+    for name, ref, dx in (("CK", "TP1", -0.2), ("IO", "TP2", 0.0), ("RUN", "TP3", 0.7), ("GND", "TP4", 0.0)):      # 윗면 시험 패드 (SWD, RUN)
+        a.text(name, MCU_PARTS[ref][0] + dx, KY0 - MCU_PARTS[ref][1] - 1.6, h=1.0, layer=pcbnew.F_SilkS)
     a.flush_text()
     board.BuildConnectivity()                    # 지운 비아·옛 아트를 연결 정보에서 빼야 채우기가 안전
     pcbnew.ZONE_FILLER(board).Fill(board.Zones())

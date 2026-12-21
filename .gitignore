@@ -21,3 +21,9 @@ pcb/**/production/
 
 # 상표 로고 등 공개 저장소에 올리지 않는 PCB 아트 (pcb/art.py가 있으면 쓴다)
 pcb/art_local/
+
+# JLCPCB API 인증 정보
+/JLCPCBAppId.txt
+/JLCPCBSecretKey.csv
+/JLCPCBTokenPrivateKey.txt
+/JLCPCBTokenPublicKey.txt

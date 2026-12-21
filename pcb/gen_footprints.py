@@ -8,6 +8,7 @@
     LED 창 쪽 = +Y (KiCad 아래), 스태빌 축 = X. cad/params.py의 MX_PINS·STAB_HOLE_*와 같다
     (params는 Y가 위로, 여기는 Y가 아래로).
 - Pogo_SMD_D2.0: 포고 핀 BWCD-L3.5W2.0H1.0 (C2826547) 패드 Ø2.2. 밑면에 놓는다.
+- Pogo_THT_MillMax_0906: 스루홀 포고 (C20770803). 밑면에서 꽂고 윗면에서 납땜한다.
 - PogoTarget_2x8_P2.54: 턴테이블 패드 보드의 포고 대상 패드 2×8 (Ø2.0, 페이스트 없음, 경질 금도금 지정).
     핀 번호 = (열-1)*2 + 줄. 열 1~8은 -Y → +Y(전역 앞 → 뒤를 KiCad Y 반전으로), 줄 1~2는 -X → +X.
 
@@ -151,6 +152,23 @@ def pogo():
               "pogo pin spring", items, ref_xy=(0, -2.3), val_xy=(0, 2.3), model=MODELS + "Pogo_SMD_D2.0.step")
 
 
+def pogo_tht():
+    """Mill-Max 0906-0-15-20-76-14-11-0 (제조사 도면): 꼬리 Ø0.432 × 1.753, 플랜지 Ø1.829 × 0.406, 권장 구멍 최소 Ø0.508.
+    밑면(B)에 놓는다: 라이브러리 윗면 = 플랜지가 앉는 면 (패드 Ø2.0: 플랜지가 이웃 배선 위에 걸치지 않게 같은 넷이 다 받친다),
+    반대 면 = 납땜 면 (패드 Ø1.2). 도금 구멍 Ø0.6."""
+    k = "pogo0906"
+    pad = ["pad", Q("1"), "thru_hole", "circle", ["at", 0, 0], ["size", 2.0, 2.0], ["drill", 0.6],
+           ["layers", Q("*.Cu"), Q("*.Mask")], ["remove_unused_layers", "no"],
+           ["padstack", ["mode", "front_inner_back"],
+            ["layer", Q("Inner"), ["shape", "circle"], ["size", 1.2, 1.2]],
+            ["layer", Q("B.Cu"), ["shape", "circle"], ["size", 1.2, 1.2]]],
+           ["uuid", uid(k, "p", "1", (0, 0))]]
+    items = [pad, circle((0, 0), 0.915, "F.Fab", 0.1, k), circle((0, 0), 1.2, "F.CrtYd", 0.05, k)]
+    footprint("Pogo_THT_MillMax_0906", "Mill-Max 0906-0-15-20-76-14-11-0 spring pin, flange D1.83, tail D0.43, PTH 0.6 (place on B.Cu)",
+              "pogo pin spring Mill-Max", items, attr="through_hole", ref_xy=(0, -2.3), val_xy=(0, 2.3),
+              model=MODELS + "Pogo_THT_MillMax_0906.step")
+
+
 def pogo_target():
     k = "target"
     items = []
@@ -191,6 +209,7 @@ if __name__ == "__main__":
     mx_hotswap("SW_MX_Hotswap_1U", stab=False)
     mx_hotswap("SW_MX_Hotswap_2U_Stab", stab=True)
     pogo()
+    pogo_tht()
     pogo_target()
     wire_pads(4)
     wire_pads(3)

@@ -15,7 +15,7 @@ KICAD_SYM = Path(os.path.expandvars(r"%LOCALAPPDATA%\Programs\KiCad\10.0\share\k
 PROJECT_LIB = Path(__file__).parent / "lib" / "HebuIIDXPico.kicad_sym"
 LIB_PATHS = {"HebuIIDXPico": PROJECT_LIB}
 
-POWER_NETS = {"GND": "power:GND", "+5V": "power:+5V", "+3V3": "power:+3V3"}
+POWER_NETS = {"GND": "power:GND", "+5V": "power:+5V", "+3V3": "power:+3V3", "+1V1": "power:+1V1"}
 NC = None          # 연결하지 않는 핀
 STUB = 2.54
 GRID = 2.54

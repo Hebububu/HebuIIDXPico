@@ -107,7 +107,7 @@ def add_track(board, a, b, net, layer, w=0.4):
     board.Add(t)
 
 
-def gnd_fanout(board, net_name="GND", avoid_fps=(), skip_connected=False, width=0.4):
+def gnd_fanout(board, net_name="GND", avoid_fps=(), skip_connected=False, width=0.4, skip_refs=()):
     """GND SMD 패드마다 바깥 방향으로 짧은 선 + 비아 (다른 면 GND와 연결).
     skip_connected: 이미 같은 넷 선이 닿아 있는 패드는 건너뛴다 (배선 뒤에 다시 돌릴 때)."""
     net = board.FindNet(net_name)
@@ -115,6 +115,8 @@ def gnd_fanout(board, net_name="GND", avoid_fps=(), skip_connected=False, width=
     done = fail = 0
     own = [t for t in board.GetTracks() if t.GetNetCode() == net.GetNetCode()]
     for fp in board.GetFootprints():
+        if fp.GetReference() in skip_refs:
+            continue
         for p in fp.Pads():
             if p.GetNetCode() != net.GetNetCode() or p.GetAttribute() != pcbnew.PAD_ATTRIB_SMD:
                 continue

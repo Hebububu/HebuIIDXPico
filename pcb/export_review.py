@@ -1,14 +1,17 @@
 """스키매틱 3장을 SVG/PDF로 내보내고, 브라우저에서 확대·이동하며 보는 검토 페이지를 만든다.
 
 사용: python pcb/export_review.py [--open]
+      python pcb/export_review.py --layout main     (이미 있는 페이지에서 그 보드의 PCB 층 그림만 갱신)
 출력: out/pcb/review/index.html (+ *.svg, *.pdf)
 """
 import csv
 import html
 import io
 import os
+import re
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).parent
@@ -119,7 +122,39 @@ def fp_pane(i):
     return f'<section data-i="{i}" class="fps">{"".join(cards)}</section>'
 
 
+def layout_views(b):
+    """보드의 PCB 층 그림: (파일 꼬리, 탭 이름, 층, 추가 옵션)."""
+    views = [("top", "윗면", "F.Cu,F.SilkS,F.Mask,Edge.Cuts", [])]
+    if b == "main":
+        views += [("in1", "L2 GND 면", "In1.Cu,Edge.Cuts", []), ("in2", "L3 +5V 면", "In2.Cu,Edge.Cuts", [])]
+    return views + [("bottom", "밑면 (아래에서 본 모습)", "B.Cu,B.SilkS,B.Mask,Edge.Cuts", ["--mirror"])]
+
+
+def export_layout(pcb, suffix, side, layers, extra):
+    name = f"{pcb.stem}_{suffix}.svg"
+    run("pcb", "export", "svg", "--mode-single", "--layers", layers, "--exclude-drawing-sheet",
+        "--fit-page-to-board", *extra, "-o", str(OUT / name), str(pcb))
+    return name
+
+
+def refresh_layout(b):
+    """페이지의 다른 내용은 두고 층 그림과 그 버전 번호(브라우저 캐시 방지)만 바꾼다."""
+    pcb = next((HERE / b).glob("*.kicad_pcb"))
+    with ThreadPoolExecutor(4) as ex:
+        names = list(ex.map(lambda v: export_layout(pcb, *v), layout_views(b)))
+    index = OUT / "index.html"
+    page = index.read_text(encoding="utf-8")
+    for name in names:
+        page, n = re.subn(re.escape(name) + r"\?v=\d+", f"{name}?v={(OUT / name).stat().st_mtime_ns}", page)
+        if n != 1:
+            raise SystemExit(f"{index.name}에서 {name} 자리를 찾지 못함 ({n}곳)")
+    index.write_text(page, encoding="utf-8")
+    print("층 그림 갱신:", ", ".join(names))
+
+
 def main():
+    if "--layout" in sys.argv:
+        return refresh_layout(sys.argv[sys.argv.index("--layout") + 1])
     OUT.mkdir(parents=True, exist_ok=True)
     tabs, panes = [], []
     for b, title in BOARDS:
@@ -144,15 +179,9 @@ def main():
 </section>''')
         pcb = sch.with_suffix(".kicad_pcb")
         if pcb.exists():
-            views = [("top", "윗면", "F.Cu,F.SilkS,F.Mask,Edge.Cuts", [])]
-            if b == "main":
-                views += [("in1", "L2 GND 면", "In1.Cu,Edge.Cuts", []),
-                          ("in2", "L3 +5V 면", "In2.Cu,Edge.Cuts", [])]
-            views.append(("bottom", "밑면 (아래에서 본 모습)", "B.Cu,B.SilkS,B.Mask,Edge.Cuts", ["--mirror"]))
-            for suffix, side, layers, extra in views:
-                name = f"{pcb.stem}_{suffix}.svg"
-                run("pcb", "export", "svg", "--mode-single", "--layers", layers, "--exclude-drawing-sheet",
-                    "--fit-page-to-board", *extra, "-o", str(OUT / name), str(pcb))
+            for view in layout_views(b):
+                side = view[1]
+                name = export_layout(pcb, *view)
                 i = len(tabs)
                 tabs.append(f'<button data-i="{i}">PCB {title.split()[-2]} {side.split(" (")[0]}</button>')
                 version = (OUT / name).stat().st_mtime_ns

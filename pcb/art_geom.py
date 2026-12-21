@@ -48,6 +48,8 @@ def allowed_region(D, side):
     for ref, ln, pts in D["courtyards"]:      # 부품 자리 (그 면의 부품 + 윗면 Pico·USB-C)
         if ln == side and len(pts) > 2:
             keep.append(Polygon(pts).buffer(0.3))
+    if side == "F":                           # RP2040 회로 자리 (예전 Pico 코트야드 + 0.3, pcb/mcu.py ART_KEEP): 금 아트의 모양을 그대로 둔다
+        keep.append(box(246.585, 300 - 121.415, 299.415, 300 - 98.585))
     return board.difference(unary_union(keep))
 
 

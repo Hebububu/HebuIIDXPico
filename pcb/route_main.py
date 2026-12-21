@@ -1,14 +1,11 @@
 """메인 PCB 배선 (KiCad 동봉 Python으로 실행). gen_layout.py main 이 만든 무배선 보드에서 시작한다.
 
-1. 묶음 배선을 먼저 정해 둔다 (잠금: Freerouting이 건드리지 않음)
-   Pico는 가운데(273, 190)에 180° 돌려 놓아 핀 1~20 줄이 위를 본다. 키·보조 키 핀이 실제 키와 같은 순서
-   (왼쪽 → 오른쪽)라 묶음 안에서 선이 엇갈리지 않는다.
-   - 보조 키 4개 (윗면): 핀 12·14·15·16 → 위로 → y 226~227에서 좌우로 → 각 소켓 왼쪽으로 올라가 비아 → 패드.
-   - 메인 키 7개 (밑면): 핀 위 비아 → 모듈 밑(밑면은 비어 있음)으로 내려오며 간격 1.0으로 모임 → 모듈 아래에서
-     검은 키 사이 틈(x 289~295)으로 → 검은 키 줄 위(y 145~147)에서 KEY2·4·6이 비아로 윗면 가로 차선 → 소켓 위 비아
+1. 묶음 배선을 먼저 정해 둔다 (잠금: Freerouting이 건드리지 않음). RP2040 둘레는 pcb/mcu.py.
+   - 보조 키 4개 (밑면): 칩 왼쪽 비아 → 위로 → y 226~227에서 좌우로 → 각 소켓.
+   - 메인 키 7개 (밑면): 칩 왼쪽 비아 (x 256.6~261.4) → 아래로 → 45°로 칩 앞을 지나 검은 키 사이 틈(x 289~295)으로
+     → 검은 키 줄 위(y 145~147)에서 KEY2·4·6이 비아로 윗면 가로 차선 → 소켓 위 비아
      → 흰 키 줄 위(y 89~92)에서 KEY1·3·5·7이 그대로 밑면 가로 차선 → 소켓.
-   - 포트 A·B (윗면): 아래 줄 핀(SDA·SCL·TT LED) → 모듈 아래 차선 → 좌우 → 포트 회로 위 (y 166~168)까지.
-     DET_A는 윗줄 핀 19에서 위로 나가 왼쪽.
+   - 포트 A·B (윗면): 칩 앞 차선 → 좌우 → 포트 회로 위 (y 166~168)까지.
 2. +5V: In2 면. +5V 패드마다 비아 (잠금).
 3. 나머지 (포트 회로 안, LED 사슬, USB, 탭트, 3V3, DET_B, 디커플링): Freerouting.
    +5V는 면으로 이어지므로 DSN 넷 목록에서 빼서 Freerouting이 선을 만들지 않게 한다.
@@ -30,6 +27,7 @@ import pcbnew
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
 import copper  # noqa: E402
+import mcu  # noqa: E402
 from gen_layout import INNER_PLANES, add_ground_planes, rot180  # noqa: E402
 
 PCB = HERE / "main" / "HebuIIDXPico_main.kicad_pcb"
@@ -94,17 +92,9 @@ def path(pts, chamfers):
 
 
 # ------------------------------------------------------------------ 1. 묶음
-TOP_Y, LOW_Y = 199.8, 180.2                       # Pico 윗줄 / 아래 줄 패드 중심 (패드 ±1.75)
-
-
-def pin_x(n):
-    return 297.13 - 2.54 * (n - 1) if n <= 20 else 248.87 + 2.54 * (n - 21)
-
-
 SOCKET = {"/KEY1": (205.72, 78.79), "/KEY3": (247.22, 78.79), "/KEY5": (288.72, 78.79), "/KEY7": (330.22, 78.79),
           "/KEY2": (226.47, 134.29), "/KEY4": (267.97, 134.29), "/KEY6": (309.47, 134.29),
           "/AUX1": (205.72, 248.49), "/AUX2": (247.22, 248.49), "/AUX3": (288.72, 248.49), "/AUX4": (330.22, 248.49)}
-KEYS = [("/KEY1", 11), ("/KEY2", 10), ("/KEY3", 9), ("/KEY4", 7), ("/KEY5", 6), ("/KEY6", 5), ("/KEY7", 4)]
 
 
 def drop_x(net):
@@ -112,13 +102,11 @@ def drop_x(net):
 
 
 def main_keys(o):
-    for k, (net, pin) in enumerate(KEYS):
-        px = pin_x(pin)
-        ux = 271.73 + 1.0 * k                        # 모듈 밑: 간격 1.0으로 모음 (TP6 관통 패드를 왼쪽으로 비킴)
+    for k in range(7):
+        net = f"/KEY{k + 1}"
+        ux, vy = mcu.KEY_VIA[net]
         tx = 289.0 + 1.0 * k                         # 검은 키 SW4·SW6 사이 틈
-        o.track(net, F, [(px, TOP_Y), (px, 202.2)])
-        o.via(net, (px, 202.2))
-        pts = [(px, 202.2), (ux, 202.2 - (px - ux)), (ux, 176.0), (tx, 176.0 - (tx - ux))]
+        pts = [(ux, KY0 - vy), (ux, 183.0), (tx, 183.0 - (tx - ux))]
         sx, sy = SOCKET[net]
         dx = drop_x(net)
         if net in ("/KEY2", "/KEY4", "/KEY6"):
@@ -136,23 +124,19 @@ def main_keys(o):
 
 
 def aux_keys(o):
-    """핀 16·15 (AUX1·2)은 위로 올라가 왼쪽, 14·12 (AUX3·4)는 오른쪽. 안쪽 선이 아래 차선.
-    핀 바로 위 비아에서 밑면(B)으로 내려 묶음으로 간다: 소켓 패드가 밑면이라 끝 비아가 없고,
-    윗면(GND 기준)은 USB D+/D− 쌍이 Pico까지 곧게 지나가도록 비워 둔다."""
-    for net, pin, lane in (("/AUX1", 16, 226.0), ("/AUX2", 15, 227.0), ("/AUX3", 14, 227.0), ("/AUX4", 12, 226.0)):
-        px = pin_x(pin)
+    """AUX1·2는 위로 올라가 왼쪽, AUX3·4는 오른쪽. 안쪽 선이 아래 차선. 소켓 패드가 밑면이라 끝 비아가 없다."""
+    for net, lane in (("/AUX1", 226.0), ("/AUX2", 227.0), ("/AUX3", 227.0), ("/AUX4", 226.0)):
+        px, vy = mcu.AUX_VIA[net]
         sx, sy = SOCKET[net]
         up = sx - 2.12                               # 소켓 핀 구멍(Ø3) 왼쪽으로 올라감
         top = sy + 2.3
-        o.track(net, F, [(px, TOP_Y), (px, 202.2)])
-        o.via(net, (px, 202.2))
-        o.track(net, B, path([(px, 202.2), (px, lane), (up, lane), (up, top), (sx, top), (sx, sy + 0.3)],
+        o.track(net, B, path([(px, KY0 - vy), (px, lane), (up, lane), (up, top), (sx, top), (sx, sy + 0.3)],
                              [1.0, 1.0, 1.0, 0, 0]))
 
 
 # USB D+/D−: 결합 차동 쌍 (TI SPRAAR7 §2.3·3.2, SLLA414 §2.1). JLC04161H-7628 적층 (겉층 ↔ In1 프리프레그
 # 0.2104mm, εr 4.4) 겉층 결합 마이크로스트립 폭 0.30 / 간격 0.20 → IPC-2141 근사 Zdiff ≈ 90Ω.
-# 윗면(F)으로 Pico까지: 바로 아래가 In1 GND 면. J1에서 D−가 패드 줄을 못 빠져나와 한 번 밑면을 지나므로
+# 윗면(F)으로 27Ω(R4·R5)까지: 바로 아래가 In1 GND 면. J1에서 D−가 패드 줄을 못 빠져나와 한 번 밑면을 지나므로
 # 두 선 모두 비아 2개씩 (같은 수). Freerouting에는 넘기지 않는다 (strip_nets, 금지 영역 +0.3 = 다른 선과 0.5).
 USB_W, USB_GAP = 0.30, 0.20
 USB_NECK = 0.15                                      # J1 0.5mm 피치 패드 사이 (Freerouting이 쓰던 탈출과 같음)
@@ -215,16 +199,17 @@ def usb(o):
     xv, yv = xy["5"]
     o.track("+5V", B, [(xv, yv), (xv, yv - 1.6)], w=0.4)
     o.via("+5V", (xv, yv - 1.6))
-    # 윗면 쌍: 가운데 선 → 양쪽 ±(폭+간격)/2. 진행 방향 왼쪽 = D−, 오른쪽 = D+ → Pico 끝에서 D+가 북쪽(TP3)
+    # 윗면 쌍: 가운데 선 → 양쪽 ±(폭+간격)/2. 진행 방향 왼쪽 = D−(동쪽), 오른쪽 = D+(서쪽) = 칩의 핀 순서
     h = (USB_W + USB_GAP) / 2
     cx0 = (xp + xn) / 2
     y0 = dp2[1] - (xn - xp) / 2 + h                   # 쌍 비아에서 45°로 모여 간격 0.5
     # x 280: H5 나사 구멍(273.05, 242.4, Ø3.2)과 AUX3 스위치 구멍(왼쪽 끝 287.2) 사이 가운데
-    center = [(cx0, y0), (cx0, y0 - 1.5), (280.0, y0 - 1.5 - (280.0 - cx0)), (280.0, 212.0), (283.0, 209.0),
-              (298.5, 209.0), (301.5, 206.0), (301.5, 192.0)]
+    ex, ey = mcu.q(mcu.USB_END)
+    center = [(cx0, y0), (cx0, y0 - 1.5), (280.0, y0 - 1.5 - (280.0 - cx0)),
+              (280.0, ey + 0.35 + (280.0 - ex)), (ex, ey + 0.35), (ex, ey)]
     dn_off, dp_off = offset_path(center, h), offset_path(center, -h)
-    dn_end = [(301.75, 190.0), (300.75, 189.0), (299.0, 189.0)]          # TP2 = D− (y 188.7)
-    dp_end = [(300.25, 191.0), (299.0, 191.0)]                           # TP3 = D+ (y 191.3)
+    dn_end = [(274.72, ey - 0.23), (274.72, KY0 - 101.09)]               # R5
+    dp_end = [(273.76, ey - 0.23), (273.76, KY0 - 101.09)]               # R4
     # 길이 맞춤 (TI SPRAAR7 §3.3): J1 5·6번 핀 방향 길이를 계산해 짧은 선에 작은 혹 (폭 1.0, 혹마다 +0.83)
     # x 280 직선 구간 위쪽, 어긋남이 생기는 커넥터 쪽에 가깝게
     leg_dn = [(273.75, j), (273.75, KY0 - 24.67), (274.26, KY0 - 24.16), dn1, (xn, dn1[1] - (dn1[0] - xn)), dn2] \
@@ -352,6 +337,8 @@ def assert_no_via_in_pad(board):
             continue
         c = pcbnew.SHAPE_CIRCLE(v.GetPosition(), v.GetDrillValue() // 2)
         for ref, p in pads:
+            if ref == "U1" and p.GetNumber() == "57" and v.GetNetname() == "GND":
+                continue                             # RP2040 바닥 패드의 접지 비아만 예외 (pcb/mcu.py)
             if any(p.IsOnLayer(L) and p.GetEffectiveShape(L).Collide(c, 0) for L in (F, B)):
                 bad.append(f"{ref}.{p.GetNumber()} ({pcbnew.ToMM(v.GetPosition().x):.2f}, "
                            f"{pcbnew.ToMM(v.GetPosition().y):.2f})")
@@ -367,26 +354,11 @@ def vbus(o):
         o.via("+5V", (x, KY0 - 28.9))
 
 
-def ports(o):
-    """포트 A (왼쪽 끝): SDA_A·SCL_A·TT_LED_A, 포트 B (오른쪽 끝): SDA_B·SCL_B·TT_LED_B. 모듈 아래 윗면 차선."""
-    for net, pin, lane, down_x, end in (("/SDA_A", 21, 176.0, 198.0, 166.0), ("/SCL_A", 22, 175.5, 198.5, 166.0),
-                                        ("/TT_LED_A_IN", 29, 175.0, 199.0, 166.0),
-                                        ("/SDA_B", 31, 175.0, 354.5, 168.0), ("/SCL_B", 32, 175.5, 355.0, 168.0),
-                                        ("/TT_LED_B_IN", 34, 176.0, 355.5, 168.0)):
-        px = pin_x(pin)
-        o.track(net, F, path([(px, LOW_Y), (px, lane), (down_x, lane), (down_x, end)], [0.4, 1.0 + 0.6 * (lane - 175.0)]))   # 다발 안쪽(아래 차선)이 작은 모따기
-    # DET_A: 윗줄 핀 19 → 위로 → 왼쪽 → 포트 A 위
-    o.track("/DET_A_SENSE", F, path([(pin_x(19), TOP_Y), (pin_x(19), 203.5), (197.5, 203.5), (197.5, 166.0)], [0.6, 1.5]))
-    # Pico VBUS (+5V, 핀 40): 패드 바로 아래 비아 → In2
-    o.track("+5V", F, [(pin_x(40), LOW_Y), (pin_x(40), 177.6)], 0.5)
-    o.via("+5V", (pin_x(40), 177.6))
-
-
 # ------------------------------------------------------------------ 3. Freerouting
 KO_PAD = 50   # um: 금지 영역은 신호 간격(0.2)만 받는다. Power 간격(0.25)과의 차이만큼 키운다
 
 
-def strip_nets(dsn, names, pad=None):
+def strip_nets(dsn, names, pad=None, circles=(), block=None):
     """DSN 넷 목록·클래스에서 넷을 뺀다 (면·붓기로 이어지는 넷, 미리 그린 넷: Freerouting이 선을 만들지 않게).
     배선(wiring)에 남은 그 넷의 비아·선은 금지 영역으로 남는다. pad: 넷별 금지 영역 여유 (um, 기본 KO_PAD)."""
     text = dsn.read_text(encoding="utf-8")
@@ -450,6 +422,17 @@ def strip_nets(dsn, names, pad=None):
         return ""
     text = re.sub(r'\s*\(via "(Via[^"]*)"\s+(-?[\d.]+) (-?[\d.]+) \(net "?(' + pat + r')"?\)[^\n]*', via_ko, text)
     text = re.sub(r'\s*\(wire \(path (\S+) ([\d.]+)\s+([-\d. ]+)\)\(net "?(' + pat + r')"?\)[^\n]*', wire_ko, text)
+    for x, y, r in circles:
+        pts = " ".join(f"{x + r * math.cos(math.pi * k / 8):.0f} {y + r * math.sin(math.pi * k / 8):.0f}" for k in range(17))
+        keep_out.append(f'    (keepout "" (polygon signal 0  {pts}))\n')
+    if block:
+        x0, y0, x1, y1 = (v * 1000 for v in block)
+        pts = f"{x0:.0f} {-y0:.0f} {x1:.0f} {-y0:.0f} {x1:.0f} {-y1:.0f} {x0:.0f} {-y1:.0f} {x0:.0f} {-y0:.0f}"
+        keep_out.append(f'    (keepout "" (polygon signal 0  {pts}))\n')
+    for lay, x0, y0, x1, y1 in ART_BLOCKS:
+        a, b_ = (y0 - KY0) * 1000, (y1 - KY0) * 1000
+        pts = f"{x0 * 1000:.0f} {a:.0f} {x1 * 1000:.0f} {a:.0f} {x1 * 1000:.0f} {b_:.0f} {x0 * 1000:.0f} {b_:.0f} {x0 * 1000:.0f} {a:.0f}"
+        keep_out.append(f'    (keepout "" (polygon {lay} 0  {pts}))\n')
     p = text.index("\n  (placement")
     s = text.rindex(")", 0, p)
     text = text[:s] + "".join(keep_out) + "  " + text[s:]
@@ -463,7 +446,7 @@ FR_LOG = Path(os.path.expandvars(r"%LOCALAPPDATA%\freerouting\logs\freerouting.l
 FR_EXPECT_S = 30       # 예상 시간: 30패스 15~50초 (2026-12 측정, 신호 넷만). 시간 제한 = 예상 × FR_LIMIT_X
 FR_LIMIT_X = 4
 FR_STALL_S = 60        # 진행 표시(패스·남은 수·INFO 줄)가 이만큼 그대로면 멈춘 것으로 본다
-FR_TRIES = 3
+FR_TRIES = 1           # 되풀이해도 같은 자리에서 막힌다 (2026-12-21): 막힌 넷을 보고 배치·묶음을 고친다
 
 
 def fr_status():
@@ -519,64 +502,99 @@ def run_freerouting(fr, dsn, ses, passes, stripped):
     raise SystemExit(f"Freerouting {FR_TRIES}번 모두 실패 (로그: {FR_LOG})")
 
 
+# 금 아트 자리 (하우징 좌표 x0, y0, x1, y1): 로고, 크레딧·# 칸, To. 칸 (윗면), QR (밑면). art_geom.py와 맞춘다
+ART_BLOCKS = [("F.Cu", 196.0, 211.5, 269.5, 230.5), ("F.Cu", 282.4, 211.7, 351.3, 222.4), ("F.Cu", 303.7, 198.7, 351.3, 205.0),
+              ("B.Cu", 202.8, 176.2, 225.0, 198.5)]
+
+
+def clip_block(board):
+    """사본에서 RP2040 회로(mcu.BLOCK)를 들어낸다: 부품과 안쪽 배선을 지우고, 경계를 지나는 배선은 경계에서 자른다.
+    QFN 패드 간격(0.2)이 DSN 기본 간격(0.25)보다 좁아, 남겨 두면 Freerouting이 칩에 닿는 넷을 모두 실패로 본다."""
+    x0, y0, x1, y1 = (pcbnew.FromMM(v) for v in mcu.BLOCK)
+
+    def inside(p):
+        return x0 < p.x < x1 and y0 < p.y < y1
+
+    for ref in mcu.PARTS:
+        if ref not in mcu.LDO_SIDE and inside(board.FindFootprintByReference(ref).GetPosition()):
+            board.Delete(board.FindFootprintByReference(ref))
+    for t in list(board.GetTracks()):
+        if t.GetClass() == "PCB_VIA":
+            if inside(t.GetPosition()):
+                board.Delete(t)
+            continue
+        a, b_ = t.GetStart(), t.GetEnd()
+        ia, ib = inside(a), inside(b_)
+        if ia and ib:
+            board.Delete(t)
+        elif ia or ib:
+            p, o = (a, b_) if ia else (b_, a)          # p를 경계 0.15 밖으로 옮긴다
+            m = pcbnew.FromMM(0.15)
+            ks = [((lim - p.x) / (o.x - p.x)) for lim in (x0 - m, x1 + m) if o.x != p.x] + \
+                 [((lim - p.y) / (o.y - p.y)) for lim in (y0 - m, y1 + m) if o.y != p.y]
+            f = min((k for k in ks if k > 0), default=2.0)
+            if f >= 1:
+                board.Delete(t)
+                continue
+            q = pcbnew.VECTOR2I(int(p.x + (o.x - p.x) * f), int(p.y + (o.y - p.y) * f))
+            (t.SetStart if ia else t.SetEnd)(q)
+
+
 def freeroute(board, fr, passes):
+    """사본에서 배선하고, 새로 생긴 선·비아만 board로 옮긴다 (잠근 묶음은 그대로)."""
+    tmp = PCB.with_suffix(".route.kicad_pcb")
     dsn, ses = PCB.with_suffix(".dsn"), PCB.with_suffix(".ses")
     for z in list(board.Zones()):                  # 외층만 넘긴다 (내층 면에 신호선이 생기지 않게)
         if z.GetLayer() in INNER_PLANES:
             board.Delete(z)
     board.SetCopperLayerCount(2)
-    if not pcbnew.ExportSpecctraDSN(board, str(dsn)):
+    pcbnew.SaveBoard(str(tmp), board)
+    work = pcbnew.LoadBoard(str(tmp))
+    clip_block(work)
+    circles = []                                   # M3 금 링 패드: 풋프린트 간격 0.5가 DSN에 실리지 않는다
+    for fp in work.GetFootprints():
+        if re.fullmatch(r"H\d", fp.GetReference()):
+            q = fp.GetPosition()
+            r = max(p.GetSize().x for p in fp.Pads()) / 2 + pcbnew.FromMM(0.35)
+            circles.append((q.x / 1000, -q.y / 1000, r / 1000 / math.cos(math.pi / 16)))
+    if not pcbnew.ExportSpecctraDSN(work, str(dsn)):
         raise SystemExit("DSN 내보내기 실패")
     # +5V = In2 면, GND = 붓기·In1 면·팬아웃 비아, USB = 잠근 차동 쌍 (다른 선과 0.5 이상: 금지 영역 +0.3)
-    # CC1 = J1 → R1 전부 잠금 배선 (Freerouting이 끝난 넷을 다시 이으려다 시간 초과)
-    strip_nets(dsn, ["+5V", "GND", "/USB_DP", "/USB_DN", "/CC1"], pad={"/USB_DP": 300, "/USB_DN": 300})
-    run_freerouting(fr, dsn, ses, int(passes), stripped=("+5V", "GND", "/USB_DP", "/USB_DN", "/CC1"))
-    keep = [(t.GetClass(), t.GetNetname(), t.GetPosition() if t.GetClass() == "PCB_VIA" else (t.GetStart(), t.GetEnd()),
-             t.GetLayer(), t.GetWidth(F) if t.GetClass() == "PCB_VIA" else t.GetWidth(),
-             t.GetDrillValue() if t.GetClass() == "PCB_VIA" else 0)
-            for t in board.GetTracks() if t.IsLocked()]
-    if not pcbnew.ImportSpecctraSES(board, str(ses)):
+    # 끝까지 손으로 이은 넷도 뺀다 (Freerouting이 끝난 넷을 다시 이으려다 시간 초과)
+    hand = ["+5V", "GND", "/USB_DP", "/USB_DN", "/CC1"] + mcu.LOCAL_NETS + list(SOCKET)
+    strip_nets(dsn, hand, pad={"/USB_DP": 300, "/USB_DN": 300}, circles=circles, block=mcu.BLOCK)
+    run_freerouting(fr, dsn, ses, int(passes), stripped=hand)
+    if not pcbnew.ImportSpecctraSES(work, str(ses)):
         raise SystemExit("SES 가져오기 실패")
-    restore_locked(board, keep)
-    dsn.unlink(missing_ok=True)
-    ses.unlink(missing_ok=True)
-
-
-def restore_locked(board, keep):
-    """SES는 배선 전체를 바꾼다: 잠근 묶음·+5V 비아가 빠졌으면 되살린다."""
-    have = set()
+    old = collections.defaultdict(list)
     for t in board.GetTracks():
-        if t.GetClass() == "PCB_VIA":
-            have.add(("PCB_VIA", t.GetNetname(), (t.GetPosition().x, t.GetPosition().y)))
-        else:
-            have.add(("PCB_TRACK", t.GetNetname(), (t.GetStart().x, t.GetStart().y, t.GetEnd().x, t.GetEnd().y)))
+        old[t.GetNetname()].append(t)
     added = 0
-    for cls, net, geo, layer, w, drill in keep:
-        n = board.FindNet(net)
-        if cls == "PCB_VIA":
-            if (cls, net, (geo.x, geo.y)) in have:
-                continue
-            v = pcbnew.PCB_VIA(board)
-            v.SetPosition(geo)
-            v.SetWidth(w)
-            v.SetDrill(drill)
-            v.SetNet(n)
-            v.SetLocked(True)
-            board.Add(v)
+    for t in work.GetTracks():
+        name = t.GetNetname()
+        if name in hand:
+            continue
+        via = t.GetClass() == "PCB_VIA"
+        pts = [t.GetPosition()] if via else [t.GetStart(), t.GetEnd()]
+        if any((o.GetClass() == "PCB_VIA" if via else o.IsOnLayer(t.GetLayer())) and all(o.HitTest(p) for p in pts)
+               for o in old[name]):
+            continue                               # 이미 있는 묶음 (자른 조각 포함)
+        n = pcbnew.PCB_VIA(board) if via else pcbnew.PCB_TRACK(board)
+        if via:
+            n.SetPosition(pts[0])
+            n.SetWidth(t.GetWidth(F))
+            n.SetDrill(t.GetDrillValue())
         else:
-            a, b_ = geo
-            if (cls, net, (a.x, a.y, b_.x, b_.y)) in have or (cls, net, (b_.x, b_.y, a.x, a.y)) in have:
-                continue
-            t = pcbnew.PCB_TRACK(board)
-            t.SetStart(a)
-            t.SetEnd(b_)
-            t.SetWidth(w)
-            t.SetLayer(layer)
-            t.SetNet(n)
-            t.SetLocked(True)
-            board.Add(t)
+            n.SetStart(pts[0])
+            n.SetEnd(pts[1])
+            n.SetWidth(t.GetWidth())
+            n.SetLayer(t.GetLayer())
+        n.SetNet(board.FindNet(name))
+        board.Add(n)
         added += 1
-    print("SES 뒤 되살린 잠금 항목:", added)
+    print("Freerouting이 더한 선·비아:", added)
+    for f in (dsn, ses, tmp, tmp.with_suffix(".kicad_prl"), tmp.with_suffix(".kicad_pro")):
+        f.unlink(missing_ok=True)
 
 
 # ------------------------------------------------------------------ 정리
@@ -612,7 +630,8 @@ def main():
     o = Out(board)
     main_keys(o)
     aux_keys(o)
-    ports(o)
+    mcu.route(o)
+    mcu.ports(o)
     vbus(o)
     usb(o)
     tvs(o)
