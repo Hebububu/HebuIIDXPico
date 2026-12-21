@@ -210,4 +210,4 @@ RP2040 회로가 틀리면 메인을 다시 만들어야 하며 약 $350이 든�
 - [JLC PCBA 요금](https://jlcpcb.com/help/article/pcb-assembly-price) (2026-10-22), [JLC PCBA 능력과 Economic 색상표](https://jlcpcb.com/capabilities/pcb-assembly-capabilities)
 - [JLC3DP 최대 크기](https://jlc3dp.com/help/article/3d-printing-design-guideline)
 - [RP2040 하드웨어 설계](https://datasheets.raspberrypi.com/rp2040/hardware-design-with-rp2040.pdf), [Mill-Max 0906](https://www.mill-max.com/products/datasheet/0906-0-15-20-76-14-11-0)
-- 실견적: `out/jlc_quote/quote.csv`, `cost_compare.csv`
+- 실견적: `out/reference/jlc_quote/quote.csv`, `cost_compare.csv`

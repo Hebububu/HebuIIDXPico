@@ -192,7 +192,7 @@ check.py         ← 간섭 / 최소 벽 두께 / DXF 닫힌 윤곽 검사
   - uv 0.13.16 (winget `astral-sh.uv`)
   - Python 3.12 프로젝트: 이 폴더의 `pyproject.toml`, `.python-version`, `.venv` (build123d, ocp_viewer, ezdxf)
   - VS Code는 사용하지 않음 → 처음 설치했던 ocp_vscode 패키지와 VS Code 확장(OCP CAD Viewer, Python, Pylance)은 제거하고 독립 뷰어 `ocp_viewer`로 교체
-- 검증: `cad/smoke_test.py` → `out/smoke_plate.{step,stl,dxf}` 생성, F3D로 STEP을 PNG 렌더 성공, ezdxf로 DXF 판독(LINE 16개, 단위 mm). 원작 `PCB/Pico/iidx_pico.step`도 F3D로 정상 렌더.
+- 검증: `cad/smoke_test.py` → `out/smoke/smoke_plate.{step,stl,dxf}` 생성, F3D로 STEP을 PNG 렌더 성공, ezdxf로 DXF 판독(LINE 16개, 단위 mm). 원작 `PCB/Pico/iidx_pico.step`도 F3D로 정상 렌더.
 - 사용법
   - 스크립트 실행: `uv run python cad/<파일>.py`
   - 실시간 뷰어: `uv run python -m ocp_viewer` 실행 후 브라우저에서 http://127.0.0.1:3939/viewer 열기 → 스크립트에서 `from ocp_viewer import show`로 `show(part)`

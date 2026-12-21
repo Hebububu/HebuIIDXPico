@@ -12,8 +12,8 @@ from build123d import (
     export_step, export_stl, ExportDXF, Unit, Plane, section,
 )
 
-OUT = Path(__file__).resolve().parent.parent / "out"
-OUT.mkdir(exist_ok=True)
+OUT = Path(__file__).resolve().parent.parent / "out" / "smoke"
+OUT.mkdir(parents=True, exist_ok=True)
 
 PLATE_T = 1.5        # MX 플레이트 두께
 SW_CUT = 14.0        # MX 스위치 구멍
