@@ -947,7 +947,16 @@ def key_foam():
             P.Z_BASE, P.Z_BASE + P.FOAM_T)
     z0, z1 = P.Z_BASE - 1, P.Z_BASE + P.FOAM_T + 1
     tools = []
-    tools += [box(b.min.X - 0.8, b.max.X + 0.8, b.min.Y - 0.8, b.max.Y + 0.8, z0, z1) for b in pcb_bottom_parts()]
+    cuts = [(b.min.X - 0.8, b.max.X + 0.8, b.min.Y - 0.8, b.max.Y + 0.8) for b in pcb_bottom_parts()]
+    tools += [box(*r, z0, z1) for r in cuts]
+    for i, a in enumerate(cuts):                     # 따냄 사이가 1.5보다 가늘면 합친다 (재단할 때 찢어짐)
+        for b in cuts[i + 1:]:
+            lo, hi = [max(a[k], b[k]) for k in (0, 2)], [min(a[k], b[k]) for k in (1, 3)]      # 겹치는 구간. lo > hi면 틈
+            gx, gy = lo[0] - hi[0], lo[1] - hi[1]
+            if 0 < gx < 1.5 and gy < 0:
+                tools.append(box(hi[0], lo[0], lo[1], hi[1], z0, z1))
+            elif 0 < gy < 1.5 and gx < 0:
+                tools.append(box(lo[0], hi[0], hi[1], lo[1], z0, z1))
     for x, y in P.MAIN_KEYS + P.AUX_KEYS:            # 스위치 다리, 소켓 받침 기둥
         tools.append(cyl(x, y, P.MX_CENTER_POST + 1.0, z0, z1))
         tools += [cyl(*sw_xy(x, y, dx, dy), P.MX_PEG_HOLE + 1.0, z0, z1) for dx, dy in P.MX_PEGS]
@@ -958,7 +967,7 @@ def key_foam():
         for s in (-1, 1):
             for off, d in (P.STAB_HOLE_A, P.STAB_HOLE_B):
                 tools.append(cyl(x + off, y + s * P.STAB_DY, d + 3.0, z0, z1))
-    return cut(f, tools)
+    return max(cut(f, tools).solids(), key=lambda q: q.volume)      # 따냄 사이에 떨어져 남은 조각은 버린다
 
 
 def pad_plugs():
