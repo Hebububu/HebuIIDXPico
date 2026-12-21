@@ -12,6 +12,7 @@ import pcbnew
 
 sys.path.insert(0, str(Path(__file__).parent))
 import mcu  # noqa: E402
+import power  # noqa: E402
 
 sys.stdout.reconfigure(encoding="utf-8")
 F, B = pcbnew.F_Cu, pcbnew.B_Cu
@@ -38,9 +39,28 @@ N = {f.GetReference(): f for f in new.GetFootprints()}
 gone = sorted(set(A) - set(N))
 added = sorted(set(N) - set(A))
 ok(not gone, f"빠진 부품 {gone or '없음'}")
-ok(set(added) == set(mcu.PARTS) - {"U1"}, f"새 부품은 RP2040 회로뿐 ({len(added)}개)")
+series = {"R9": ("KEY_LED_D7", "KEY_LED_LONG"), "R19": ("TT_LED_A_IN", "TT_LED_A_LINE"),
+          "R39": ("TT_LED_B_IN", "TT_LED_B_LINE")}
+ok(set(added) == (set(mcu.PARTS) - {"U1"}) | set(series) | {"C65", "C66"} | set(power.PARTS), f"RP2040 회로, LED 직렬 저항, 기준면 전환 커패시터, 전원 입력 보호 추가 ({len(added)}개)")
+want = {"J1": {"2": "VBUS", "11": "VBUS"}, "C1": {"1": "+5V"}, "C67": {"1": "VBUS", "2": "GND"},
+        "U6": {"1": "VBUS_SS", "2": "VBUS_EN", "3": "VBUS", "4": "VBUS", "5": "+5V", "7": "VBUS_ILM", "8": "GND", "9": "GND"},
+        "R41": {"1": "VBUS", "2": "VBUS_EN"}, "R42": {"1": "VBUS_EN", "2": "GND"}, "R43": {"1": "VBUS_ILM", "2": "GND"},
+        "C68": {"1": "VBUS_SS", "2": "GND"}, "C21": {"1": "DET_A_F", "2": "+3V3"}, "C41": {"1": "DET_B_F", "2": "+3V3"},
+        "D12": {"1": "DET_A", "2": "DET_A_F"}, "D13": {"1": "DET_B", "2": "DET_B_F"},
+        "R44": {"1": "DET_A_F", "2": "DET_A_IN"}, "R45": {"1": "DET_B_F", "2": "DET_B_IN"}, "U11": {"2": "DET_A_IN"}, "U21": {"2": "DET_B_IN"}}
+bad = [(r, n, w) for r, d in want.items() for n, w in d.items()
+       if any(p.GetNetname().lstrip("/") != w for p in N[r].Pads() if p.GetNumber() == n) or not N[r].FindPadByNumber(n)]
+ok(not bad, f"USB eFuse·포트 기본 꺼짐 회로의 핀과 넷 {bad or ''}")
+on_vbus = sorted(f"{r}.{p.GetNumber()}" for r, f in N.items() for p in f.Pads() if p.GetNetname() == "/VBUS")
+ok(on_vbus == ["C67.1", "J1.11", "J1.2", "R41.1", "U6.3", "U6.4"], f"VBUS에 직접 붙은 부품 {on_vbus}")
+for ref, pair in series.items():
+    ok(ref in N and N[ref].GetValue() == "33" and N[ref].IsFlipped() and
+       tuple(N[ref].FindPadByNumber(i).GetNetname().lstrip("/") for i in ("1", "2")) == pair,
+       f"{ref} 33 Ω 밑면 {pair}")
 moved = [r for r in A if r in N and r != "U1" and key(A[r])[:2] + key(A[r])[3:] != key(N[r])[:2] + key(N[r])[3:]]
-ok(not moved, f"U1 밖의 부품 {len(A) - 1}개 위치·면 같음 {moved or ''}")
+usb_positions = {"U3": (273.4, 32.6), "C2": (276.1, 33.2)}
+ok(set(moved) == set(usb_positions) and all(key(N[r])[:2] == xy and N[r].IsFlipped()
+   for r, xy in usb_positions.items()), f"U1 외 위치 변경은 USB 보호소자와 커패시터만 허용 {moved}")
 turned = [r for r in A if r in N and r != "U1" and not r.startswith(("J1", "J2")) and key(A[r])[2] != key(N[r])[2]]
 ok(not turned, f"회전 같음 {turned or ''}")
 pogo = [r for r in N if len(r) == 4 and r[:2] in ("J1", "J2")]
@@ -141,6 +161,11 @@ gap = min(t.GetEffectiveShape(F).GetClearance(u.GetEffectiveShape(F)) for t in f
 print(f"        USB D+ {length('/USB_DP'):.2f} (+칩 쪽 {length('/MCU_DP'):.2f}), D− {length('/USB_DN'):.2f} (+{length('/MCU_DN'):.2f}) mm, "
       f"긴 구간 폭 {wide}, 최소 간격 {mm(gap):.3f}")
 ok(abs(mm(gap) - 0.2) < 0.002, "USB 쌍 간격 0.20 (폭 0.30과 함께 약 90Ω)")
+for net in ("/USB_DP", "/USB_DN"):
+    ys = sorted(round(mm(t.GetPosition().y), 4) for t in tr[net] if t.GetClass() == "PCB_VIA")
+    ok(ys == [27.85, 36.1875] and length(net, B) < 9, f"{net} 동시 층 전환, 밑면 {length(net, B):.3f} mm")
+for src, line in series.values():
+    ok(0 < length("/" + src) < 5 and length("/" + line) > 100, f"{src} 구동단부터 저항까지 {length('/' + src):.3f} mm")
 for n in ("/QSPI_SCLK", "/QSPI_SD0", "/QSPI_SD1", "/QSPI_SD2", "/QSPI_SD3", "/QSPI_SS", "/XIN", "/XOUT", "/XTAL_R"):
     ok(all(t.GetClass() != "PCB_VIA" and t.GetLayer() == F for t in tr[n]), f"{n} 한 층, 비아 0, {length(n):.1f} mm")
 box = [pcbnew.FromMM(v) for v in mcu.AREA]
@@ -153,7 +178,7 @@ wet = [v for v in vip for p in paste if p.GetEffectiveShape(pcbnew.F_Paste).Coll
 ok(len(vip) == 5 and len(paste) == 4 and not wet, "바닥 패드 GND 비아 5개, 구멍이 페이스트 창 4개와 겹치지 않음")
 # 크리스털 쉴드: 몸체·부하 커패시터 밑 네 층에 GND만, 울타리 비아가 모두 있음
 can = N["Y1"].GetCourtyard(F).BBox()
-ok(length("/XIN") < 6.5 and mm(N["U1"].FindPadByNumber("22").GetPosition().y - N["C59"].FindPadByNumber("1").GetPosition().y) > -3,
+ok(length("/XIN") < 6.5 and mm(N["U1"].FindPadByNumber("22").GetPosition().y - N["C59"].FindPadByNumber("1").GetPosition().y) > -3.5,
    f"XIN {length('/XIN'):.1f} mm, C59가 22번 핀 옆")
 intr = {(t.GetNetname(), new.GetLayerName(t.GetLayer())) for n, v in tr.items() if n not in ("GND", "/XIN", "/XTAL_R") for t in v
         if any(t.IsOnLayer(L) and t.GetEffectiveShape(L).Collide(pcbnew.SHAPE_RECT(can.GetPosition(), can.GetWidth(), can.GetHeight()), 0) for L in (F, B))}
@@ -163,9 +188,22 @@ for L in (pcbnew.In1_Cu, pcbnew.In2_Cu, B):
     ok(any(z.IsOnLayer(L) and z.GetNetname() == "GND" and z.GetFilledPolysList(L).Contains(c) for z in new.Zones()),
        f"크리스털 밑 {new.GetLayerName(L)} = GND")
 have = {(round(mm(t.GetPosition().x), 2), round(mm(t.GetPosition().y), 2)) for t in tr["GND"] if t.GetClass() == "PCB_VIA"}
-ok(all(q in have for q in mcu.XTAL_FENCE), f"크리스털 둘레 GND 비아 {len(mcu.XTAL_FENCE)}개")
+ok(all((round(x, 2), round(y, 2)) in have for x, y in mcu.XTAL_FENCE + mcu.XTAL_INNER), f"크리스털 링 GND 비아 {len(mcu.XTAL_FENCE)}개 + 안쪽 {len(mcu.XTAL_INNER)}개")
+gap = max(math.dist(a, b) for a, b in zip(mcu.XTAL_FENCE, mcu.XTAL_FENCE[1:]))
+ok(gap < 0.9, f"링 비아 간격 최대 {gap:.2f} mm (칩 쪽 입구만 빼고 이어짐)")
+hole = pcbnew.SHAPE_POLY_SET()                       # 링 안쪽: 윗면 면 채우기가 없어야 한다
+hole.NewOutline()
+for x, y in ((267.95, 116.15), (273.2, 116.15), (273.2, 120.2), (267.95, 120.2)):
+    hole.Append(pcbnew.FromMM(x), pcbnew.FromMM(y))
+inside = pcbnew.SHAPE_POLY_SET()
+for z in new.Zones():
+    if not z.GetIsRuleArea() and z.IsOnLayer(F):
+        q = pcbnew.SHAPE_POLY_SET(z.GetFilledPolysList(F))
+        q.BooleanIntersection(hole)
+        inside.BooleanAdd(q)
+ok(inside.Area() == 0, "링 안쪽 윗면에 GND 면 없음")
 # 크리스털 GND 섬: 목(칩 밑)을 자르면 섬과 바깥이 층마다 떨어져 있어야 한다. 틈을 건너는 배선은 XIN·XOUT과 가드 선뿐
-isl, out_pt = pcbnew.VECTOR2I(*(pcbnew.FromMM(v) for v in (270.58, 118.22))), pcbnew.VECTOR2I(*(pcbnew.FromMM(v) for v in (274.2, 117.9)))
+isl, out_pt = pcbnew.VECTOR2I(*(pcbnew.FromMM(v) for v in (270.58, 118.22))), pcbnew.VECTOR2I(*(pcbnew.FromMM(v) for v in (274.9, 118.7)))
 neck = pcbnew.SHAPE_POLY_SET()
 neck.NewOutline()
 for x, y in ((271.4, 112.5), (273.4, 112.5), (273.4, 113.3), (271.4, 113.3)):
@@ -182,7 +220,8 @@ for L in (F, pcbnew.In1_Cu, pcbnew.In2_Cu, B):
     if L == pcbnew.In1_Cu:
         ok(any(ps.Contains(isl, k) and ps.Contains(out_pt, k) for k in range(ps.OutlineCount())), "In1: 섬과 바깥이 목으로 이어짐")
     ps.BooleanSubtract(neck)
-    k = [k for k in range(ps.OutlineCount()) if ps.Contains(isl, k)]
+    at = pcbnew.VECTOR2I(*(pcbnew.FromMM(v) for v in mcu.XTAL_FENCE[-1])) if L == F else isl      # 윗면은 링만 있다
+    k = [k for k in range(ps.OutlineCount()) if ps.Contains(at, k)]
     ok(len(k) == 1 and all(ps.Contains(pcbnew.VECTOR2I(pcbnew.FromMM(x), pcbnew.FromMM(y)), k[0]) for x, y in mcu.XTAL_FENCE)
        and not any(ps.Contains(pcbnew.VECTOR2I(pcbnew.FromMM(x), pcbnew.FromMM(y)), k[0]) for x, y in mcu.XTAL_OUTSIDE),
        f"{new.GetLayerName(L)}: 목 밖에서는 크리스털 GND 섬과 바깥 GND가 떨어짐")

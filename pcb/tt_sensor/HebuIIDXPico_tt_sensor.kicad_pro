@@ -347,6 +347,10 @@
       {
         "netclass": "GND",
         "pattern": "GND"
+      },
+      {
+        "netclass": "Power",
+        "pattern": "/+5V_S"
       }
     ]
   },

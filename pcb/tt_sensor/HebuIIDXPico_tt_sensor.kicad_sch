@@ -597,6 +597,115 @@
 				)
 			)
 		)
+		(symbol "Device:R_Small"
+			(pin_numbers (hide yes))
+			(pin_names (offset 0.254) (hide yes))
+			(exclude_from_sim no)
+			(in_bom yes)
+			(on_board yes)
+			(in_pos_files yes)
+			(duplicate_pin_numbers_are_jumpers no)
+			(property "Reference" "R"
+				(at 0 0 90)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font (size 1.016 1.016))
+				)
+			)
+			(property "Value" "R_Small"
+				(at 1.778 0 90)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font (size 1.27 1.27))
+				)
+			)
+			(property "Footprint" ""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font (size 1.27 1.27))
+				)
+			)
+			(property "Datasheet" ""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font (size 1.27 1.27))
+				)
+			)
+			(property "Description" "Resistor, small symbol"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font (size 1.27 1.27))
+				)
+			)
+			(property "ki_keywords" "R resistor"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font (size 1.27 1.27))
+				)
+			)
+			(property "ki_fp_filters" "R_*"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font (size 1.27 1.27))
+				)
+			)
+			(symbol "R_Small_0_1"
+				(rectangle
+					(start -0.762 1.778)
+					(end 0.762 -1.778)
+					(stroke (width 0.2032) (type default))
+					(fill (type none))
+				)
+			)
+			(symbol "R_Small_1_1"
+				(pin passive line
+					(at 0 2.54 270)
+					(length 0.762)
+					(name ""
+						(effects
+							(font (size 1.27 1.27))
+						)
+					)
+					(number "1"
+						(effects
+							(font (size 1.27 1.27))
+						)
+					)
+				)
+				(pin passive line
+					(at 0 -2.54 90)
+					(length 0.762)
+					(name ""
+						(effects
+							(font (size 1.27 1.27))
+						)
+					)
+					(number "2"
+						(effects
+							(font (size 1.27 1.27))
+						)
+					)
+				)
+			)
+			(embedded_fonts no)
+		)
 		(symbol "power:GND"
 			(power global)
 			(pin_numbers (hide yes))
@@ -892,14 +1001,14 @@
 		)
 		(uuid "8d3ddf11-901b-58a6-a961-be06520381d3")
 	)
-	(text "윗면: TMAG5273A1 (I2C 0x35 = 원작 펌웨어 기본 주소, TEST 핀 GND), 칩 중심 = 회전축, 자석과 공기 틈 약 1mm.\n밑면: LDO XC6206 + 47µF ×2 (짧은 전원 끊김을 넘김), JST-SH 4핀. I2C 풀업은 키 유닛 쪽 (§7.2).\n주의: J1 1번 핀은 +5V (원작 센서 케이블의 3.3V와 다름)."
+	(text "윗면: TMAG5273A1 (I2C 0x35 = 원작 펌웨어 기본 주소, TEST 핀 GND), 칩 중심 = 회전축, 자석과 공기 틈 약 1mm.\n밑면: 100Ω → LDO XC6206 + 47µF ×2 (짧은 전원 끊김을 넘김), JST-SH 4핀. I2C 풀업은 키 유닛 쪽 (§7.2).\n주의: J1 1번 핀은 +5V (원작 센서 케이블의 3.3V와 다름)."
 		(exclude_from_sim no)
 		(at 25.4 40.64 0)
 		(effects
 			(font (face "Malgun Gothic") (size 1.5 1.5))
 			(justify left top)
 		)
-		(uuid "a4d95bde-c73f-56ef-8c6b-2c887f1295cb")
+		(uuid "3846fff8-a1e4-5f58-b4d5-a62370191df0")
 	)
 	(symbol
 		(lib_id "Sensor_Magnetic:TMAG5273x1QDBV")
@@ -1623,38 +1732,38 @@
 		(stroke (width 0) (type default))
 		(uuid "71f820ad-64aa-5b97-b7d5-df28475dd711")
 	)
-	(label "+5V_TT"
+	(label "+5V_S"
 		(at 132.08 60.96 180)
 		(effects
 			(font (size 1.27 1.27))
 			(justify right bottom)
 		)
-		(uuid "7ffb8051-e630-5417-856d-1e5aad29d3d8")
+		(uuid "03b3ef7b-675c-5f69-94cb-6f830ac13dd9")
 	)
 	(symbol
-		(lib_id "Device:C_Small")
+		(lib_id "Device:R_Small")
 		(at 45.72 111.76 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "6ee7bd99-b95c-5a1f-9622-90b83d4fdf54")
-		(property "Reference" "C2"
-			(at 48.26 111.125 0)
+		(uuid "d5a46e28-48b9-5def-b771-05f094f40651")
+		(property "Reference" "R1"
+			(at 47.625 111.125 0)
 			(effects
 				(font (size 1.27 1.27))
 				(justify left)
 			)
 		)
-		(property "Value" "47uF"
-			(at 48.26 113.665 0)
+		(property "Value" "100"
+			(at 47.625 113.665 0)
 			(effects
 				(font (size 1.27 1.27))
 				(justify left)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_1206_3216Metric"
+		(property "Footprint" "Resistor_SMD:R_1206_3216Metric"
 			(at 45.72 111.76 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -1668,18 +1777,18 @@
 				(hide yes)
 			)
 		)
-		(property "LCSC" "C96123"
+		(property "LCSC" "C17901"
 			(at 45.72 111.76 0)
 			(effects
 				(font (size 1.27 1.27))
 				(hide yes)
 			)
 		)
-		(pin "1" (uuid "fa9b04a4-0993-5d2d-9605-1bd5398e6608"))
-		(pin "2" (uuid "3f651250-1053-54dc-8ff6-5613c400a7bb"))
+		(pin "1" (uuid "abe5a3de-2255-5166-bce1-e158ee85b8ad"))
+		(pin "2" (uuid "2f318cdb-2fc0-598c-99f2-07c1cc83aa9d"))
 		(instances
 			(project "HebuIIDXPico_tt_sensor"
-				(path "/446bde17-4597-5200-9cd6-3dac3cd8cbb6" (reference "C2") (unit 1))
+				(path "/446bde17-4597-5200-9cd6-3dac3cd8cbb6" (reference "R1") (unit 1))
 			)
 		)
 	)
@@ -1701,48 +1810,13 @@
 		(stroke (width 0) (type default))
 		(uuid "bb815bc0-c620-53f5-97e6-1191672f2f31")
 	)
-	(symbol
-		(lib_id "power:GND")
-		(at 45.72 116.84 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(uuid "7155e3d6-841c-5b96-ab97-33638e538ee3")
-		(property "Reference" "#PWR010"
-			(at 45.72 116.84 0)
-			(effects
-				(font (size 1.27 1.27))
-				(hide yes)
-			)
+	(label "+5V_S"
+		(at 45.72 116.84 270)
+		(effects
+			(font (size 1.27 1.27))
+			(justify right bottom)
 		)
-		(property "Value" "GND"
-			(at 45.72 122.555 0)
-			(effects
-				(font (size 1.27 1.27))
-			)
-		)
-		(property "Footprint" ""
-			(at 45.72 116.84 0)
-			(effects
-				(font (size 1.27 1.27))
-				(hide yes)
-			)
-		)
-		(property "Datasheet" ""
-			(at 45.72 116.84 0)
-			(effects
-				(font (size 1.27 1.27))
-				(hide yes)
-			)
-		)
-		(pin "1" (uuid "8988311a-f19d-5ba8-ba17-25e187051f5c"))
-		(instances
-			(project "HebuIIDXPico_tt_sensor"
-				(path "/446bde17-4597-5200-9cd6-3dac3cd8cbb6" (reference "#PWR010") (unit 1))
-			)
-		)
+		(uuid "3b53193f-76e7-57ee-bbd2-3eed00af6102")
 	)
 	(symbol
 		(lib_id "Device:C_Small")
@@ -1752,8 +1826,8 @@
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "44a24625-006b-583a-8e1c-d19cf7daf528")
-		(property "Reference" "C3"
+		(uuid "aefacc45-20b5-5161-89e2-b3286eb1f0eb")
+		(property "Reference" "C2"
 			(at 73.66 111.125 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -1788,11 +1862,11 @@
 				(hide yes)
 			)
 		)
-		(pin "1" (uuid "03ef9090-2c4b-59a5-8108-9dd4a4fbe35e"))
-		(pin "2" (uuid "10bcb1c8-e2e8-5b99-ac24-2d2daf9002cf"))
+		(pin "1" (uuid "4ff87cb7-63a1-5594-a78a-3a16703e689a"))
+		(pin "2" (uuid "4157a625-c475-5444-8041-f86356b6d499"))
 		(instances
 			(project "HebuIIDXPico_tt_sensor"
-				(path "/446bde17-4597-5200-9cd6-3dac3cd8cbb6" (reference "C3") (unit 1))
+				(path "/446bde17-4597-5200-9cd6-3dac3cd8cbb6" (reference "C2") (unit 1))
 			)
 		)
 	)
@@ -1801,13 +1875,13 @@
 		(stroke (width 0) (type default))
 		(uuid "d09f95f5-10ff-5abd-8a47-8e7d96771e88")
 	)
-	(label "+5V_TT"
+	(label "+5V_S"
 		(at 71.12 106.68 90)
 		(effects
 			(font (size 1.27 1.27))
 			(justify left bottom)
 		)
-		(uuid "88806d3d-1369-5ba0-8ac3-73dd83a621e1")
+		(uuid "3efb9c36-4da6-5030-bc4f-94c2acf3beac")
 	)
 	(wire
 		(pts (xy 71.12 114.3) (xy 71.12 116.84))
@@ -1822,8 +1896,8 @@
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "09aca01f-a15f-5854-8bc7-2e16f7f6ef1f")
-		(property "Reference" "#PWR011"
+		(uuid "e0e6062c-6130-522a-8284-f7ef237f0e71")
+		(property "Reference" "#PWR010"
 			(at 71.12 116.84 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -1850,10 +1924,10 @@
 				(hide yes)
 			)
 		)
-		(pin "1" (uuid "52b9948e-129f-5c6b-b228-b6360124a87f"))
+		(pin "1" (uuid "a6e1b3fa-91b4-590b-9ea2-86ede6212ad6"))
 		(instances
 			(project "HebuIIDXPico_tt_sensor"
-				(path "/446bde17-4597-5200-9cd6-3dac3cd8cbb6" (reference "#PWR011") (unit 1))
+				(path "/446bde17-4597-5200-9cd6-3dac3cd8cbb6" (reference "#PWR010") (unit 1))
 			)
 		)
 	)
@@ -1865,22 +1939,22 @@
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "a05007cc-d673-5c84-9680-5e4b3242e5c3")
-		(property "Reference" "C4"
+		(uuid "ae66b163-114b-5e68-8d35-eb1b5886fec8")
+		(property "Reference" "C3"
 			(at 101.6 111.125 0)
 			(effects
 				(font (size 1.27 1.27))
 				(justify left)
 			)
 		)
-		(property "Value" "1uF"
+		(property "Value" "47uF"
 			(at 101.6 113.665 0)
 			(effects
 				(font (size 1.27 1.27))
 				(justify left)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
+		(property "Footprint" "Capacitor_SMD:C_1206_3216Metric"
 			(at 99.06 111.76 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -1894,18 +1968,18 @@
 				(hide yes)
 			)
 		)
-		(property "LCSC" "C15849"
+		(property "LCSC" "C96123"
 			(at 99.06 111.76 0)
 			(effects
 				(font (size 1.27 1.27))
 				(hide yes)
 			)
 		)
-		(pin "1" (uuid "a76ccffe-2366-5b1b-ba55-099e5b8d0f1b"))
-		(pin "2" (uuid "daf05499-ea06-56e5-9429-90cbbc0b6bb8"))
+		(pin "1" (uuid "2414ab9f-722d-534f-a0b8-e6a0c35ab1cf"))
+		(pin "2" (uuid "a576917f-ecb0-5b36-a619-6bb609538c0b"))
 		(instances
 			(project "HebuIIDXPico_tt_sensor"
-				(path "/446bde17-4597-5200-9cd6-3dac3cd8cbb6" (reference "C4") (unit 1))
+				(path "/446bde17-4597-5200-9cd6-3dac3cd8cbb6" (reference "C3") (unit 1))
 			)
 		)
 	)
@@ -1914,13 +1988,13 @@
 		(stroke (width 0) (type default))
 		(uuid "d3e40d36-213f-5a90-aad1-aab5a6b81881")
 	)
-	(label "+5V_TT"
+	(label "+5V_S"
 		(at 99.06 106.68 90)
 		(effects
 			(font (size 1.27 1.27))
 			(justify left bottom)
 		)
-		(uuid "3414b9f4-16f7-5836-8a8b-57f49f9c761f")
+		(uuid "2c39b84c-6537-590c-af56-345b97859e69")
 	)
 	(wire
 		(pts (xy 99.06 114.3) (xy 99.06 116.84))
@@ -1935,8 +2009,8 @@
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "d975bd32-8de3-5770-a738-620e0aac827f")
-		(property "Reference" "#PWR012"
+		(uuid "e829a2ff-9f5c-5838-9cf5-e79c2c38f6f7")
+		(property "Reference" "#PWR011"
 			(at 99.06 116.84 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -1963,7 +2037,120 @@
 				(hide yes)
 			)
 		)
-		(pin "1" (uuid "689845ea-dc71-5962-9be6-cc0537347bb6"))
+		(pin "1" (uuid "d96a2ad2-6755-5e7e-aa54-1a3febb1ba31"))
+		(instances
+			(project "HebuIIDXPico_tt_sensor"
+				(path "/446bde17-4597-5200-9cd6-3dac3cd8cbb6" (reference "#PWR011") (unit 1))
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:C_Small")
+		(at 142.24 111.76 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "b2fcf3cf-e466-5ffc-8c0c-16001b78f3bb")
+		(property "Reference" "C4"
+			(at 144.78 111.125 0)
+			(effects
+				(font (size 1.27 1.27))
+				(justify left)
+			)
+		)
+		(property "Value" "1uF"
+			(at 144.78 113.665 0)
+			(effects
+				(font (size 1.27 1.27))
+				(justify left)
+			)
+		)
+		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
+			(at 142.24 111.76 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Datasheet" ""
+			(at 142.24 111.76 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C15849"
+			(at 142.24 111.76 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(pin "1" (uuid "e1ea1658-a531-5acf-b165-622593f86bb7"))
+		(pin "2" (uuid "f1c524cb-e57e-5133-a180-2603873f71f9"))
+		(instances
+			(project "HebuIIDXPico_tt_sensor"
+				(path "/446bde17-4597-5200-9cd6-3dac3cd8cbb6" (reference "C4") (unit 1))
+			)
+		)
+	)
+	(wire
+		(pts (xy 142.24 109.22) (xy 142.24 106.68))
+		(stroke (width 0) (type default))
+		(uuid "3beaf216-3501-5ab6-8add-5ac59c47dce0")
+	)
+	(label "+5V_S"
+		(at 142.24 106.68 90)
+		(effects
+			(font (size 1.27 1.27))
+			(justify left bottom)
+		)
+		(uuid "a8731269-1e36-5bfd-980e-d21816897ed8")
+	)
+	(wire
+		(pts (xy 142.24 114.3) (xy 142.24 116.84))
+		(stroke (width 0) (type default))
+		(uuid "0e2524f6-325a-54f2-a845-3aee0747f690")
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 142.24 116.84 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "5abe9139-071f-556c-800c-a1e89ba1e91b")
+		(property "Reference" "#PWR012"
+			(at 142.24 116.84 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Value" "GND"
+			(at 142.24 122.555 0)
+			(effects
+				(font (size 1.27 1.27))
+			)
+		)
+		(property "Footprint" ""
+			(at 142.24 116.84 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Datasheet" ""
+			(at 142.24 116.84 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(pin "1" (uuid "3578c595-8d13-5166-985a-91594c699c63"))
 		(instances
 			(project "HebuIIDXPico_tt_sensor"
 				(path "/446bde17-4597-5200-9cd6-3dac3cd8cbb6" (reference "#PWR012") (unit 1))
@@ -1972,50 +2159,50 @@
 	)
 	(symbol
 		(lib_id "Device:C_Small")
-		(at 142.24 109.22 0)
+		(at 45.72 139.7 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "11b97659-3c39-558d-bf27-69edd81f21ec")
+		(uuid "8e46d03e-ba18-59ab-a428-ca955c83034a")
 		(property "Reference" "C5"
-			(at 144.78 108.585 0)
+			(at 48.26 139.065 0)
 			(effects
 				(font (size 1.27 1.27))
 				(justify left)
 			)
 		)
 		(property "Value" "1uF"
-			(at 144.78 111.125 0)
+			(at 48.26 141.605 0)
 			(effects
 				(font (size 1.27 1.27))
 				(justify left)
 			)
 		)
 		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
-			(at 142.24 109.22 0)
+			(at 45.72 139.7 0)
 			(effects
 				(font (size 1.27 1.27))
 				(hide yes)
 			)
 		)
 		(property "Datasheet" ""
-			(at 142.24 109.22 0)
+			(at 45.72 139.7 0)
 			(effects
 				(font (size 1.27 1.27))
 				(hide yes)
 			)
 		)
 		(property "LCSC" "C15849"
-			(at 142.24 109.22 0)
+			(at 45.72 139.7 0)
 			(effects
 				(font (size 1.27 1.27))
 				(hide yes)
 			)
 		)
-		(pin "1" (uuid "da3d1e39-7cc4-5f91-be1c-87c6979c82e0"))
-		(pin "2" (uuid "62f3646a-8897-595c-b606-68cf3c305595"))
+		(pin "1" (uuid "447226bd-8787-5c1e-b6c8-266291cc3c8c"))
+		(pin "2" (uuid "f2d699f4-8552-56d0-9ed4-78d643c0a414"))
 		(instances
 			(project "HebuIIDXPico_tt_sensor"
 				(path "/446bde17-4597-5200-9cd6-3dac3cd8cbb6" (reference "C5") (unit 1))
@@ -2023,47 +2210,47 @@
 		)
 	)
 	(wire
-		(pts (xy 142.24 106.68) (xy 142.24 104.14))
+		(pts (xy 45.72 137.16) (xy 45.72 134.62))
 		(stroke (width 0) (type default))
-		(uuid "21aa037c-fccf-54c2-abce-91aa6d97598d")
+		(uuid "9816a960-38dc-595c-b443-ee577ab2e739")
 	)
 	(symbol
 		(lib_id "power:+3V3")
-		(at 142.24 104.14 0)
+		(at 45.72 134.62 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "28e2e569-43d4-5be8-8bb1-ea10cd3bdc35")
+		(uuid "a4d96385-b1c2-5a6a-85ab-3733ed7b68a6")
 		(property "Reference" "#PWR013"
-			(at 142.24 104.14 0)
+			(at 45.72 134.62 0)
 			(effects
 				(font (size 1.27 1.27))
 				(hide yes)
 			)
 		)
 		(property "Value" "+3V3"
-			(at 142.24 99.695 0)
+			(at 45.72 130.175 0)
 			(effects
 				(font (size 1.27 1.27))
 			)
 		)
 		(property "Footprint" ""
-			(at 142.24 104.14 0)
+			(at 45.72 134.62 0)
 			(effects
 				(font (size 1.27 1.27))
 				(hide yes)
 			)
 		)
 		(property "Datasheet" ""
-			(at 142.24 104.14 0)
+			(at 45.72 134.62 0)
 			(effects
 				(font (size 1.27 1.27))
 				(hide yes)
 			)
 		)
-		(pin "1" (uuid "b73ccb4f-a172-5cbc-bb2f-80f98ddac505"))
+		(pin "1" (uuid "59a21dca-142b-599c-8df6-321fe8ee387e"))
 		(instances
 			(project "HebuIIDXPico_tt_sensor"
 				(path "/446bde17-4597-5200-9cd6-3dac3cd8cbb6" (reference "#PWR013") (unit 1))
@@ -2071,47 +2258,47 @@
 		)
 	)
 	(wire
-		(pts (xy 142.24 111.76) (xy 142.24 114.3))
+		(pts (xy 45.72 142.24) (xy 45.72 144.78))
 		(stroke (width 0) (type default))
-		(uuid "de86cd2e-274d-5552-996b-60adf334ffea")
+		(uuid "083c20cf-325b-5f58-bd39-8a886e3b3b65")
 	)
 	(symbol
 		(lib_id "power:GND")
-		(at 142.24 114.3 0)
+		(at 45.72 144.78 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "a5057de3-b601-5783-bbd2-024e994c4407")
+		(uuid "79ec8ba1-416d-53f0-8bc1-0271a50df58a")
 		(property "Reference" "#PWR014"
-			(at 142.24 114.3 0)
+			(at 45.72 144.78 0)
 			(effects
 				(font (size 1.27 1.27))
 				(hide yes)
 			)
 		)
 		(property "Value" "GND"
-			(at 142.24 120.015 0)
+			(at 45.72 150.495 0)
 			(effects
 				(font (size 1.27 1.27))
 			)
 		)
 		(property "Footprint" ""
-			(at 142.24 114.3 0)
+			(at 45.72 144.78 0)
 			(effects
 				(font (size 1.27 1.27))
 				(hide yes)
 			)
 		)
 		(property "Datasheet" ""
-			(at 142.24 114.3 0)
+			(at 45.72 144.78 0)
 			(effects
 				(font (size 1.27 1.27))
 				(hide yes)
 			)
 		)
-		(pin "1" (uuid "2a1ba37f-0235-5860-b6c9-43a5e313835e"))
+		(pin "1" (uuid "5c2f7b5b-0f59-548e-9f0e-638afe77a9de"))
 		(instances
 			(project "HebuIIDXPico_tt_sensor"
 				(path "/446bde17-4597-5200-9cd6-3dac3cd8cbb6" (reference "#PWR014") (unit 1))
@@ -2120,48 +2307,48 @@
 	)
 	(rectangle
 		(start 22.86 30.48)
-		(end 163.83 132.08)
+		(end 163.83 160.02)
 		(stroke (width 0.15) (type dash))
 		(fill (type none))
 		(uuid "954560cc-4f2b-5dd9-94db-89338cdae444")
 	)
 	(symbol
 		(lib_id "power:PWR_FLAG")
-		(at 25.4 144.78 0)
+		(at 25.4 172.72 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "5a64c38b-5e5b-5de4-a704-b270753b5dc6")
+		(uuid "a653c971-1d6a-5ebf-b6fa-69cd4a063894")
 		(property "Reference" "#FLG015"
-			(at 25.4 139.78 0)
+			(at 25.4 167.72 0)
 			(effects
 				(font (size 1.27 1.27))
 				(hide yes)
 			)
 		)
 		(property "Value" "PWR_FLAG"
-			(at 25.4 140.97 0)
+			(at 25.4 168.91 0)
 			(effects
 				(font (size 1.27 1.27))
 			)
 		)
 		(property "Footprint" ""
-			(at 25.4 144.78 0)
+			(at 25.4 172.72 0)
 			(effects
 				(font (size 1.27 1.27))
 				(hide yes)
 			)
 		)
 		(property "Datasheet" ""
-			(at 25.4 144.78 0)
+			(at 25.4 172.72 0)
 			(effects
 				(font (size 1.27 1.27))
 				(hide yes)
 			)
 		)
-		(pin "1" (uuid "9ec1d07d-ad7e-56eb-8d77-e0684b48c578"))
+		(pin "1" (uuid "3a73cccf-cc1b-50f6-a3cf-16ed306ca51f"))
 		(instances
 			(project "HebuIIDXPico_tt_sensor"
 				(path "/446bde17-4597-5200-9cd6-3dac3cd8cbb6" (reference "#FLG015") (unit 1))
@@ -2169,55 +2356,55 @@
 		)
 	)
 	(wire
-		(pts (xy 25.4 144.78) (xy 25.4 147.32))
+		(pts (xy 25.4 172.72) (xy 25.4 175.26))
 		(stroke (width 0) (type default))
-		(uuid "8542bdc2-8579-5dd4-95f3-e9b65011b98e")
+		(uuid "06550c00-3347-57fd-a5d4-e296c705c279")
 	)
-	(label "+5V_TT"
-		(at 25.4 147.32 270)
+	(label "+5V_S"
+		(at 25.4 175.26 270)
 		(effects
 			(font (size 1.27 1.27))
 			(justify right bottom)
 		)
-		(uuid "73f26f97-2037-5bfd-b4a6-1476f4445900")
+		(uuid "81373cb1-a35d-51b0-bc51-595abbcdccdf")
 	)
 	(symbol
 		(lib_id "power:PWR_FLAG")
-		(at 40.64 144.78 0)
+		(at 40.64 172.72 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "f63b9804-b793-5f1a-a41d-5eec9b24922f")
+		(uuid "f505957c-7e2d-5efe-aa76-b31673f12185")
 		(property "Reference" "#FLG016"
-			(at 40.64 139.78 0)
+			(at 40.64 167.72 0)
 			(effects
 				(font (size 1.27 1.27))
 				(hide yes)
 			)
 		)
 		(property "Value" "PWR_FLAG"
-			(at 40.64 140.97 0)
+			(at 40.64 168.91 0)
 			(effects
 				(font (size 1.27 1.27))
 			)
 		)
 		(property "Footprint" ""
-			(at 40.64 144.78 0)
+			(at 40.64 172.72 0)
 			(effects
 				(font (size 1.27 1.27))
 				(hide yes)
 			)
 		)
 		(property "Datasheet" ""
-			(at 40.64 144.78 0)
+			(at 40.64 172.72 0)
 			(effects
 				(font (size 1.27 1.27))
 				(hide yes)
 			)
 		)
-		(pin "1" (uuid "4880f902-e4e3-5df3-a014-a87a33b1d9d2"))
+		(pin "1" (uuid "3f7996ea-f10b-51bf-b382-1204913a5d8b"))
 		(instances
 			(project "HebuIIDXPico_tt_sensor"
 				(path "/446bde17-4597-5200-9cd6-3dac3cd8cbb6" (reference "#FLG016") (unit 1))
@@ -2225,47 +2412,47 @@
 		)
 	)
 	(wire
-		(pts (xy 40.64 144.78) (xy 40.64 147.32))
+		(pts (xy 40.64 172.72) (xy 40.64 175.26))
 		(stroke (width 0) (type default))
-		(uuid "2642ac6d-0f77-537f-a451-515475f0c1c7")
+		(uuid "cb7f4690-3a56-5bff-a86a-7eb5734b8aa8")
 	)
 	(symbol
 		(lib_id "power:GND")
-		(at 40.64 147.32 0)
+		(at 40.64 175.26 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "7e301798-5283-565c-bef2-d829eb5b9019")
+		(uuid "39009f70-7948-5280-bdd0-a3af358ac5e2")
 		(property "Reference" "#PWR017"
-			(at 40.64 147.32 0)
+			(at 40.64 175.26 0)
 			(effects
 				(font (size 1.27 1.27))
 				(hide yes)
 			)
 		)
 		(property "Value" "GND"
-			(at 40.64 153.035 0)
+			(at 40.64 180.975 0)
 			(effects
 				(font (size 1.27 1.27))
 			)
 		)
 		(property "Footprint" ""
-			(at 40.64 147.32 0)
+			(at 40.64 175.26 0)
 			(effects
 				(font (size 1.27 1.27))
 				(hide yes)
 			)
 		)
 		(property "Datasheet" ""
-			(at 40.64 147.32 0)
+			(at 40.64 175.26 0)
 			(effects
 				(font (size 1.27 1.27))
 				(hide yes)
 			)
 		)
-		(pin "1" (uuid "f45a1385-a636-5263-87c8-183a15914f3e"))
+		(pin "1" (uuid "250d640c-1a76-5031-9561-acb8894ffcc6"))
 		(instances
 			(project "HebuIIDXPico_tt_sensor"
 				(path "/446bde17-4597-5200-9cd6-3dac3cd8cbb6" (reference "#PWR017") (unit 1))

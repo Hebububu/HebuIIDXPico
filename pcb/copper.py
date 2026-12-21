@@ -148,7 +148,7 @@ def gnd_fanout(board, net_name="GND", avoid_fps=(), skip_connected=False, width=
 
 
 def stitch_returns(board):
-    """층을 바꾸는 I2C·LED 신호 가까이에 두 GND 내층을 잇는 관통 비아를 둔다."""
+    """층을 바꾸는 키·I2C·LED 신호 가까이에 GND 귀환 비아를 둔다."""
     sp = Space(board, ("U1", "J1"))
     ground = board.FindNet("GND")
     vias = [t for t in board.GetTracks() if t.GetClass() == "PCB_VIA"]
@@ -158,7 +158,7 @@ def stitch_returns(board):
         rect.Inflate(MM(0.5))
     added = 0
     for v in vias:
-        if not v.GetNetname().startswith(("/SDA_", "/SCL_", "/TT_LED_", "/KEY_LED_", "/P_")):
+        if not v.GetNetname().startswith(("/SDA_", "/SCL_", "/TT_LED_", "/KEY", "/P_")):
             continue
         q = v.GetPosition()
         if any(math.hypot(q.x - a.x, q.y - a.y) <= MM(2.5) for a in points):

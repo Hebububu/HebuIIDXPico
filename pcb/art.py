@@ -215,8 +215,10 @@ class Art:
 
 
 HIDE_REF = ("H", "FID")                       # 나사 구멍·피듀셜 (투명 케이스로 보임)
-HIDE_REFS = {"main": ("SW12", "SW13", "SW14", *MCU_PARTS)}   # 택트·시험 패드: 이름 실크가 대신함. RP2040 회로: 0402라 번호가 서로 겹친다
-REF_SHIFT = {"tt_pad": {"J1": (2.5, 0.0)}}     # 나사 구멍·핀 번호 '8'과 겹치는 번호만 옮김 (mm)
+HIDE_REFS = {"main": ("SW12", "SW13", "SW14", "R44", "R45", *MCU_PARTS)}   # 택트·시험 패드: 이름 실크가 대신함. RP2040 회로: 0402라 번호가 서로 겹친다
+# 나사 구멍·핀 번호와 LED 직렬 저항을 피하는 실크 오프셋 (mm)
+REF_SHIFT = {"tt_pad": {"J1": (2.5, 0.0)}, "main": {"D1": (2.15, 1.4), "R39": (0, 2.95), "C66": (-1.6, 0),
+                                                       "R1": (-3.2, 0), "C67": (0, 3.0), "R41": (0, -2.9), "C68": (2.0, 0), "D12": (-3.9, 0), "D13": (3.9, 0)}}
 SILK = (pcbnew.F_SilkS, pcbnew.B_SilkS)
 
 
@@ -284,7 +286,7 @@ def back_silk(a, qr):
         a.text(s, rx, y, h=h)
         y -= step
     a.text("SOURCE / DOCS", rx, qy - 3.6, h=1.2)                  # QR 여백(4칸 = 2mm) 아래
-    for i, s in enumerate(["FIRMWARE: hold BOOTSEL, plug USB,", "copy .uf2 to RPI-RP2",
+    for i, s in enumerate(["FIRMWARE:", "hold BOOTSEL, plug USB", "copy .uf2 to RPI-RP2",
                            "POGO 1-8: GND LED GND SCL", "SDA DET 5V 5V",
                            "4L 1.6 JLC04161H-7628 ENIG"]):
         a.text(s, rx, qy - 6.2 - i * 2.2, h=1.2)

@@ -69,6 +69,12 @@ def custom_symbols():
                    "2A current-limited power switch, I_LIM = 6800/R_SET",
                    left=[("5", "IN", "power_in"), ("4", "EN", "input"), ("3", "ISET", "passive")],
                    right=[("1", "OUT", "power_out")], bottom=[("2", "GND", "power_in")], w=12.7, pitch=5.08),
+        # TPS259531: USB 입력 eFuse (C2155674). 핀 번호는 TI SLVSE57C 핀 표와 JLC/EasyEDA 기준. OUT은 passive: +5V의 PWR_FLAG와 겹치지 않게
+        box_symbol("TPS259531DSG", "U", "TPS259531", "Package_SON:Texas_DSG0008A_WSON-8-1EP_2x2mm_P0.5mm_EP0.9x1.6mm",
+                   "2.7-18V eFuse, 5.7V output clamp, auto-retry, I_LIM about 2000/R_ILM",
+                   left=[("3", "IN", "power_in"), ("4", "IN", "passive"), ("2", "EN/UVLO", "input"), ("1", "dVdt", "passive")],
+                   right=[("5", "OUT", "passive"), ("6", "~{FLT}", "open_collector"), ("7", "ILM", "passive")],
+                   bottom=[("8", "GND", "power_in"), ("9", "EP", "passive")], w=15.24, pitch=5.08),
         # SK6812MINI-E(A): 역실장 RGB LED. 핀 번호는 부품(C5378731) 기준 1 VDD / 2 DOUT / 3 GND / 4 DIN
         box_symbol("SK6812MINI-E", "D", "SK6812MINI-EA", "LED_SMD:LED_SK6812MINI-E_3.2x2.8mm_P1.5mm_ReverseMount",
                    "Reverse-mount addressable RGB LED (SK6812MINI-E/EA)",

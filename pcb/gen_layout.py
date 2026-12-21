@@ -23,7 +23,8 @@ import pcbnew
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "cad"))
-import mcu                             # noqa: E402  (RP2040 회로 배치·배선)
+import mcu
+import power                             # noqa: E402  (RP2040 회로 배치·배선)
 import params as P                     # noqa: E402  (하우징 치수)
 from sexpr import find, find_all, parse  # noqa: E402
 
@@ -484,8 +485,8 @@ def main_board():
     b.place("R1", P.USB_X + 5.0, 271.0, rot=90, back=True)  # CC1
     b.place("R2", P.USB_X - 5.0, 271.0, rot=90, back=True)  # CC2
     b.place("C1", P.USB_X + 10.0, 273.0, rot=90, back=True)
-    b.place("C2", P.USB_X + 13.5, 273.0, rot=90, back=True)
-    b.place("U3", P.USB_X + 0.4, 264.0, rot=270, back=True)  # USB ESD: D+/D−가 밑면 구간에서 패드를 곧게 지나감
+    b.place("C2", P.USB_X + 3.1, 266.8, rot=90, back=True)
+    b.place("U3", P.USB_X + 0.4, 267.4, rot=270, back=True)  # USB ESD: D+/D−가 밑면 구간에서 패드를 곧게 지나감
     b.place("C3", 302.0, py - 14.0, rot=90, back=True)       # +3V3: MCU 회로 오른쪽 아래
     tact_ref = {"BOOTSEL": "SW14", "GPIO1": "SW12", "GPIO0": "SW13"}
     for name, x, y in P.TACTS:
@@ -494,6 +495,16 @@ def main_board():
     b.place("U2", 252.0, py + 16.0, rot=0, back=True)       # 핀 17(GPIO13) 위
     b.place("C4", 255.55, py + 15.05, rot=0, back=True)     # 바이패스: 1번 패드가 U2 5번(+5V) 옆 1.6mm (코트야드 맞닿음)
     b.place("R3", 247.0, py + 16.0, rot=90, back=True)
+
+    b.place("R9", 219.2, 71.4, rot=90, back=True)
+    b.place("R19", 281.8, 189.4, back=True)
+    b.place("R39", 281.8, 192.05, back=True)
+    # 긴 LED 선이 In1 GND 기준에서 In2 +5V 기준으로 바뀌는 비아 옆의 바이패스
+    b.place("C65", 208.5, KY0 - 213.54, rot=180, back=True)   # KEY_LED_LONG
+    b.place("C66", 201.2, KY0 - 127.7, rot=270, back=True)    # TT_LED_A_LINE
+
+    for ref, (x, y, r) in power.PARTS.items():            # USB 입력 eFuse, 포트 기본 꺼짐 다이오드
+        b.place(ref, x, KY0 - y, rot=r, back=True)
 
     # ---- 포트 A / B
     for ref, (x, y, r) in PORT_A.items():
@@ -576,9 +587,10 @@ def tt_sensor_board():
     b.place("U1", x, y)
     b.place("C1", x + 3.5, y, rot=90)
     b.place("J1", x, y - h + 3.2, back=True)
-    b.place("U2", x - 6.0, y + 3.0, rot=90, back=True)
-    b.place("C4", x - 6.0, y - 1.0, back=True)     # LDO 입력 1µF
-    b.place("C5", x - 6.0, y + 7.0, back=True)     # LDO 출력 1µF
+    b.place("R1", x - 6.78, y - 3.2, rot=90, back=True)    # 100Ω 1206: 47µF 충전 전류 제한
+    b.place("U2", x - 6.0, y + 3.0, rot=270, back=True)
+    b.place("C4", x - 5.4, y - 0.1, back=True)     # LDO 입력 1µF
+    b.place("C5", x - 5.825, y + 6.1, rot=180, back=True)     # LDO 출력 1µF
     b.place("C2", x + 5.0, y + 2.5, back=True)     # 47µF
     b.place("C3", x + 5.0, y + 6.5, back=True)
     b.solid_gnd_pads()
@@ -743,18 +755,22 @@ def write_project_rules(pro, power_nets):
     }
     pro.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
     # 판 가장자리 0.3 (역실장 LED만 0.2: KiCad 기본 풋프린트의 패드가 자기 구멍에서 0.25)
+    # 내층 0.5: M3 볼트 구멍의 가공 오차로 GND와 +5V 면이 함께 드러나 볼트로 이어지는 것을 막는다.
+    # 값에 mm가 없거나 A.Parent.Reference로 고르면 KiCad 10이 오류 없이 규칙을 무시한다 (2026-12-21 확인).
     pro.with_suffix(".kicad_dru").write_text(
         '(version 1)\n'
-        '(rule "edge 0.3"\n\t(condition "A.Parent.Reference != \'D*\'")\n\t(constraint edge_clearance (min 0.3)))\n'
-        '(rule "reverse-mount LED cutout"\n\t(condition "A.Parent.Reference == \'D*\'")\n'
-        '\t(constraint edge_clearance (min 0.2)))\n', encoding="utf-8")
+        '(rule "edge 0.3"\n\t(constraint edge_clearance (min 0.3mm)))\n'
+        '(rule "inner plane edge 0.5"\n\t(condition "A.Layer == \'In1.Cu\' || A.Layer == \'In2.Cu\' || B.Layer == \'In1.Cu\' || B.Layer == \'In2.Cu\'")\n\t(constraint edge_clearance (min 0.5mm)))\n'
+        '(rule "reverse-mount LED cutout"\n'
+        '\t(condition "A.memberOfFootprint(\'D*\') || B.memberOfFootprint(\'D*\')")\n'
+        '\t(constraint edge_clearance (min 0.2mm)))\n', encoding="utf-8")
 
 
 if __name__ == "__main__":
     which = sys.argv[1] if len(sys.argv) > 1 else "main"
     if which == "main":
         out = main_board()
-        write_project_rules(out.with_suffix(".kicad_pro"), ["+5V", "+5V_TT_A", "+5V_TT_B", "/+5V_TT_A", "/+5V_TT_B"])
+        write_project_rules(out.with_suffix(".kicad_pro"), ["+5V", "/VBUS", "+5V_TT_A", "+5V_TT_B", "/+5V_TT_A", "/+5V_TT_B"])
         write_stackup(out)
     elif which == "main-retrim":
         out = retrim_main()
@@ -763,5 +779,5 @@ if __name__ == "__main__":
         write_project_rules(out.with_suffix(".kicad_pro"), ["/+5V_TT"])
     elif which == "tt_sensor":
         out = tt_sensor_board()
-        write_project_rules(out.with_suffix(".kicad_pro"), ["/+5V_TT", "+3V3"])
+        write_project_rules(out.with_suffix(".kicad_pro"), ["/+5V_TT", "/+5V_S", "+3V3"])
     print(out)

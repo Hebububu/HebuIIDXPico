@@ -9,8 +9,9 @@ KiCad 모델 좌표: 풋프린트 원점, X 오른쪽, Y 위 (풋프린트 Y의 
 - Pogo_SMD_D2.0.step: BWCD-L3.5W2.0H1.0 (몸통 Ø2.0, 자유 길이 3.5, 행정 1.0). 결합 상태(3.0으로 눌림)로 그린다.
 - SW_Push_1P1T_XKB_TS-1187A.step: 5.1 × 5.1 × 1.5 SMD 택트 (KiCad 10 기본 라이브러리에 모델 파일이 없다).
 
-사용: uv run python pcb/gen_3dmodels.py
+사용: uv run python pcb/gen_3dmodels.py [모델 이름]
 """
+import sys
 from pathlib import Path
 
 from build123d import Align, Axis, Box, Compound, Cylinder, Location, Pos, Sphere, export_step, import_step
@@ -61,9 +62,20 @@ def tact():
     return Compound(children=[body.fuse(cap), act, *leads], label="SW_Push_1P1T_XKB_TS-1187A")
 
 
+WSON8 = "Texas_DSG0008A_WSON-8-1EP_2x2mm_P0.5mm_EP0.9x1.6mm"     # KiCad 풋프린트가 가리키는 이름 (모델 파일이 기본 라이브러리에 없다)
+
+
+def wson8():
+    """TPS259531DSG 외형 2 × 2 × 0.8 (최대 높이)."""
+    return Box(2.0, 2.0, 0.8, align=UP)
+
+
 if __name__ == "__main__":
+    only = sys.argv[1:]                           # 이름을 주면 그 모델만
     for name, shape in (("SW_Hotswap_Kailh_MX_B", hotswap_b()), ("Pogo_SMD_D2.0", pogo()), ("Pogo_THT_MillMax_0906", pogo_tht()),
-                        ("SW_Push_1P1T_XKB_TS-1187A", tact())):
+                        ("SW_Push_1P1T_XKB_TS-1187A", tact()), (WSON8, wson8())):
+        if only and name not in only:
+            continue
         export_step(shape, OUT / f"{name}.step")
         bb = shape.bounding_box()
         print(f"{name:28s} x {bb.min.X:6.2f}..{bb.max.X:6.2f}  y {bb.min.Y:6.2f}..{bb.max.Y:6.2f}"

@@ -45,6 +45,8 @@ def main():
     sys.path.insert(0, str(Path(__file__).parent))
     import copper
     print("GND 스티칭 비아:", copper.stitch(board, pitch=10.0, avoid_fps=("U1", "J1")))
+    import returns
+    print("보조 보드 GND 귀환 비아:", returns.apply(board, pcb.stem.removeprefix("HebuIIDXPico_")))
     if main_board:
         add_ground_planes(board)
         print("신호 귀환용 GND 비아:", copper.stitch_returns(board))

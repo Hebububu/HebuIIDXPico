@@ -19,7 +19,7 @@ DATE = datetime.date(2026, 12, 17).isoformat()
 # ------------------------------------------------------------------ 부품 (JLC C번호, 2026-12-17 재고 확인)
 LCSC = {
     "R5k1": "C23186", "R4k7": "C23162", "R10k": "C25804", "R100k": "C25803", "R1k": "C21190",
-    "R33": "C23140", "R47": "C23182", "R6k8": "C23212",
+    "R33": "C23140", "R47": "C23182", "R6k8": "C23212", "R47k": "C25819", "R100_1206": "C17901",
     "C100n": "C14663", "C1u": "C15849", "C10u": "C15850", "C22u": "C12891", "C47u": "C96123",
     "socket": "C41430893",   # MX 핫스왑 소켓 CPG151101S11-16 (Kailh 호환, 원품 C2803348은 품절)
     "led": "C5378731",       # SK6812MINI-EA
@@ -30,6 +30,8 @@ LCSC = {
     "lsw": "C55136",         # SY6280AAC
     "tvs": "C7420376",       # SRV05-4
     "pogo": "C20770803",     # Mill-Max 0906-0-15-20-76-14-11-0 (스루홀, 자유 높이 3.48, 중간 행정 0.50 / 60 gf)
+    "efuse": "C2155674",     # TPS259531DSGR (USB 입력, 과전압 클램프 5.7 V, 자동 재시도)
+    "diode": "C81598",       # 1N4148W SOD-123 (1 = K, 2 = A)
     "ldo": "C5446",          # XC6206P332MR
     "tmag": "C3716049",      # TMAG5273A1QDBVR
     # RP2040과 주변 부품 (2026-12-21 재고 확인)
@@ -53,6 +55,9 @@ FP_SOT3 = "Package_TO_SOT_SMD:SOT-23"
 # 90도 더 돌려야 한다 (2026-12-20 JLC 미리보기로 확인). 같은 패키지라도 C번호마다 다르니 부품을 바꾸면 다시 확인.
 # "-BR"이라 필요 없는 것: inv (C19829592), tmag (C3716049), ldo (C5446)
 ROT_BL = {"FT Rotation Offset": "90"}
+# RP2040 (C2040): JLC 도면은 1번 핀이 KiCad와 같은 왼쪽 위라 돌리면 안 된다. Fabrication Toolkit의 QFN 보정(+90)을 되돌린다
+# (2026-12-21 EasyEDA 패드 좌표와 대조. 플래시 C97521·크리스털 C20625731은 기본 보정이 맞다)
+ROT_QFN = {"FT Rotation Offset": "270"}
 
 
 def R(ref, val, a, b, code):
@@ -93,10 +98,10 @@ def main_board():
                  "46": "MCU_DN", "47": "MCU_DP", "51": "QSPI_SD3", "52": "QSPI_SCLK", "53": "QSPI_SD0",
                  "54": "QSPI_SD2", "55": "QSPI_SD1", "56": "QSPI_SS"})
     mcu = Part("U1", "MCU_RaspberryPi:RP2040", "RP2040", "Package_DFN_QFN:QFN-56-1EP_7x7mm_P0.4mm_EP3.2x3.2mm",
-               nets, LCSC["rp2040"])
+               nets, LCSC["rp2040"], fields=ROT_QFN)
     usb = Part("J1", "HebuIIDXPico:HRO-TYPE-C-31-M-12", "TYPE-C-31-M-12",
                "HebuIIDXPico:HRO-TYPE-C-31-M-12-Assembly",
-               {"1": "GND", "12": "GND", "13": "GND", "2": "+5V", "11": "+5V", "4": "CC1", "10": "CC2",
+               {"1": "GND", "12": "GND", "13": "GND", "2": "VBUS", "11": "VBUS", "4": "CC1", "10": "CC2",
                 "5": "USB_DN", "7": "USB_DN", "6": "USB_DP", "8": "USB_DP", "3": NC, "9": NC}, LCSC["usbc"])
     # MCU부: Raspberry Pi 'Hardware design with RP2040' 최소 설계 (Figure 3~9)와 같은 값
     def c4(ref, val, a, code):
@@ -138,7 +143,7 @@ def main_board():
                                          Part("U3", "Power_Protection:SRV05-4", "SRV05-4", FP_SOT6,
                                               {"1": "USB_DP", "6": "USB_DP", "3": "USB_DN", "4": "USB_DN",
                                                "2": "GND", "5": "+5V"}, LCSC["tvs"], fields=ROT_BL)], cols=3,
-                        note="USB VBUS = +5V → LDO U5 → +3V3. D+/D-는 27Ω(R4·R5)을 거쳐 RP2040으로."))
+                        note="USB VBUS → eFuse U6 → +5V → LDO U5 → +3V3. D+/D-는 27Ω(R4·R5)을 거쳐 RP2040으로."))
 
     # ---- 키 소켓 (스위치는 사용자가 꽂음: BOM에는 소켓만)
     keys = []
@@ -183,7 +188,7 @@ def main_board():
         led_parts.append(Part(ref, "HebuIIDXPico:SK6812MINI-E", f"SK6812MINI-EA ({label})",
                               "LED_SMD:LED_SK6812MINI-E_3.2x2.8mm_P1.5mm_ReverseMount",
                               {"1": "+5V", "2": dout, "3": "GND", "4": din}, LCSC["led"]))
-        din = dout
+        din = "KEY_LED_LONG" if ref == "D1" else dout
     led_parts += [C(f"C{5 + i}", "100nF", "+5V") for i in range(11)]
     blocks.append(Block("키 LED (SK6812MINI-EA 역실장, 스위치 북쪽)", led_parts, cols=8,
                         note="체인 순서 KEY2→4→6→7→5→3→1→AUX1→2→3→4 = 원작 board_defs.h BUTTON_RGB_MAP 그대로 "
@@ -203,16 +208,16 @@ def main_board():
             R(f"R{r + 3}", "47", f"SCL_{p}", f"P_SCL_{p}", "R47"),
             # TT LED: 3.3V → 5V 버퍼 (+5V_TT로 전원: 끊기면 버퍼도 꺼짐) → 33Ω
             Part(f"U{u}", "74xGxx:74AHCT1G125", "74AHCT1G125", FP_SOT5,
-                 {"1": "GND", "2": f"TT_LED_{p}_IN", "3": "GND", "4": f"TT_LED_{p}_BUF", "5": V}, LCSC["buf"], fields=ROT_BL),
+                 {"1": "GND", "2": f"TT_LED_{p}_LINE", "3": "GND", "4": f"TT_LED_{p}_BUF", "5": V}, LCSC["buf"], fields=ROT_BL),
             C(f"C{c}", "100nF", V),
             R(f"R{r + 4}", "33", f"TT_LED_{p}_BUF", f"P_LED_{p}", "R33"),
             # DET: 풀업 10k, GPIO 감시(1k), RC 100k·1µF ≈ 0.1s → 슈미트 인버터 → 부하 스위치 EN
             R(f"R{r + 5}", "10k", f"DET_{p}", "+3V3", "R10k"),
             R(f"R{r + 6}", "1k", f"DET_{p}", f"DET_{p}_SENSE", "R1k"),
             R(f"R{r + 7}", "100k", f"DET_{p}", f"DET_{p}_F", "R100k"),
-            C(f"C{c + 1}", "1uF", f"DET_{p}_F"),
+            C(f"C{c + 1}", "1uF", f"DET_{p}_F", "+3V3"),   # +3V3 기준: 전원을 켜면 DET_F가 High → 포트 꺼짐에서 시작
             Part(f"U{u + 1}", "74xGxx:74LVC1G14", "74LVC1G14", FP_SOT5,
-                 {"1": NC, "2": f"DET_{p}_F", "3": "GND", "4": f"TT_EN_{p}", "5": "+3V3"}, LCSC["inv"]),
+                 {"1": NC, "2": f"DET_{p}_IN", "3": "GND", "4": f"TT_EN_{p}", "5": "+3V3"}, LCSC["inv"]),
             C(f"C{c + 2}", "100nF", "+3V3"),
             # 전류 제한 부하 스위치 (폴리퓨즈 + 로드 스위치 대신): I_LIM = 6800 / 6.8k ≈ 1A
             Part(f"U{u + 2}", "HebuIIDXPico:SY6280AAC", "SY6280AAC", FP_SOT5,
@@ -247,7 +252,27 @@ def main_board():
                   dnp=True, in_bom=False) for i in range(1, 7)]
     blocks.append(Block("③ PCB 볼트 구멍 M3 ×6", holes, cols=6))
 
-    sh = Sheet("HebuIIDXPico_main", "HebuIIDXPico 키 유닛 메인 PCB", paper="A1", date=DATE,
+    blocks.append(Block("장거리 LED 신호 직렬 저항", [
+        R("R9", "33", "KEY_LED_D7", "KEY_LED_LONG", "R33"),
+        R("R19", "33", "TT_LED_A_IN", "TT_LED_A_LINE", "R33"),
+        R("R39", "33", "TT_LED_B_IN", "TT_LED_B_LINE", "R33"),
+        C("C65", "100nF", "+5V"), C("C66", "100nF", "+5V"),
+    ], cols=3, note="저항: D1 및 GPIO22·28 구동단. 초도 33Ω, 수신단 파형 확인 후 조정.\n"
+                    "C65·C66: KEY_LED_LONG·TT_LED_A_LINE이 GND 기준에서 +5V 기준으로 바뀌는 비아 옆 바이패스."))
+    diode = lambda ref, a, k: Part(ref, "Device:D_Small", "1N4148W", "Diode_SMD:D_SOD-123", {"1": k, "2": a}, LCSC["diode"])
+    blocks.append(Block("USB 입력 eFuse · 포트 기본 꺼짐", [
+        Part("U6", "HebuIIDXPico:TPS259531DSG", "TPS259531", "Package_SON:Texas_DSG0008A_WSON-8-1EP_2x2mm_P0.5mm_EP0.9x1.6mm",
+             {"3": "VBUS", "4": "VBUS", "2": "VBUS_EN", "1": "VBUS_SS", "5": "+5V", "6": NC, "7": "VBUS_ILM", "8": "GND", "9": "GND"},
+             LCSC["efuse"]),
+        C("C67", "1uF", "VBUS"), R("R41", "100k", "VBUS", "VBUS_EN", "R100k"), R("R42", "47k", "VBUS_EN", "GND", "R47k"),
+        C("C68", "100nF", "VBUS_SS"), R("R43", "1k", "VBUS_ILM", "GND", "R1k"),
+        diode("D12", "DET_A_F", "DET_A"), diode("D13", "DET_B_F", "DET_B"),
+        r4("R44", "10k", "DET_A_F", "DET_A_IN", "R10k_4"), r4("R45", "10k", "DET_B_F", "DET_B_IN", "R10k_4"),
+    ], cols=4, note="VBUS 직결 용량은 1 µF. C68로 +5V를 수 ms에 걸쳐 올린다. R43 1k → 약 2.0 A. EN: 약 3.75 V에서 켜지고 3.44 V에서 꺼진다.\n"
+                    "C21·C41은 +3V3 기준이라 빈 포트는 켜는 순간부터 꺼져 있다. D12·D13은 붙어 있는 포트를 바로 켠다 "
+                    "(원작 펌웨어는 부팅 때 한 번만 센서를 찾는다). 떨어지면 100k·1 µF로 0.1~0.2 s 뒤에 끈다.\n"
+                    "R44·R45: 전원을 끌 때 DET_F가 음전압이 되어도 인버터 입력 전류를 0.4 mA 아래로 제한한다."))
+    sh = Sheet("HebuIIDXPico_main", "HebuIIDXPico 키 유닛 메인 PCB", paper="A0", date=DATE,
                comments=["HARDWARES.md §5 §6 §7.1", "스위치 미포함: MX 핫스왑 소켓만 실장"])
     return sh, blocks
 
@@ -293,12 +318,14 @@ def tt_sensor_board():
         Part("J1", "Connector_Generic_MountingPin:Conn_01x04_MountingPin", "SENSOR (5V SDA SCL GND)",
              FP_SH4, SENSOR_PINS, LCSC["jst4"]),
         Part("U2", "Regulator_Linear:XC6206PxxxMR", "XC6206P332MR", FP_SOT3,
-             {"1": "GND", "2": "+3V3", "3": "+5V_TT"}, LCSC["ldo"]),
-        C("C2", "47uF", "+5V_TT"), C("C3", "47uF", "+5V_TT"), C("C4", "1uF", "+5V_TT"), C("C5", "1uF", "+3V3"),
+             {"1": "GND", "2": "+3V3", "3": "+5V_S"}, LCSC["ldo"]),
+        Part("R1", "Device:R_Small", "100", "Resistor_SMD:R_1206_3216Metric", {"1": "+5V_TT", "2": "+5V_S"},
+             LCSC["R100_1206"]),                       # 47µF ×2의 충전 전류를 약 0.05 A로 제한. 1/4 W: +5V_S가 단락돼도 정격 부근
+        C("C2", "47uF", "+5V_S"), C("C3", "47uF", "+5V_S"), C("C4", "1uF", "+5V_S"), C("C5", "1uF", "+3V3"),
     ]
     blocks = [Block("턴테이블 센서 보드 23×23 (받침 기둥 선반)", parts, cols=4,
                     note="윗면: TMAG5273A1 (I2C 0x35 = 원작 펌웨어 기본 주소, TEST 핀 GND), 칩 중심 = 회전축, 자석과 공기 틈 약 1mm.\n"
-                         "밑면: LDO XC6206 + 47µF ×2 (짧은 전원 끊김을 넘김), JST-SH 4핀. I2C 풀업은 키 유닛 쪽 (§7.2).\n"
+                         "밑면: 100Ω → LDO XC6206 + 47µF ×2 (짧은 전원 끊김을 넘김), JST-SH 4핀. I2C 풀업은 키 유닛 쪽 (§7.2).\n"
                          "주의: J1 1번 핀은 +5V (원작 센서 케이블의 3.3V와 다름).")]
     sh = Sheet("HebuIIDXPico_tt_sensor", "HebuIIDXPico 턴테이블 센서 보드", paper="A4", date=DATE,
                comments=["HARDWARES.md §7.2"])
@@ -312,7 +339,7 @@ BOARDS = {"main": main_board, "tt_pad": tt_pad_board, "tt_sensor": tt_sensor_boa
 STOCK_SYM = ["power", "Device", "Switch", "74xGxx", "Power_Protection", "Regulator_Linear",
              "MCU_RaspberryPi", "Memory_Flash", "Connector", "Sensor_Magnetic", "Connector_Generic", "Connector_Generic_MountingPin", "Mechanical"]
 STOCK_FP = ["Resistor_SMD", "Capacitor_SMD", "Package_TO_SOT_SMD", "Button_Switch_SMD", "MountingHole", "Fiducial",
-            "Connector_Wire", "Connector_JST", "LED_SMD", "Package_DFN_QFN", "Package_SO", "Crystal", "TestPoint"]
+            "Connector_Wire", "Connector_JST", "LED_SMD", "Package_DFN_QFN", "Package_SO", "Package_SON", "Diode_SMD", "Crystal", "TestPoint"]
 
 
 def lib_table(kind, own, stock, pattern):

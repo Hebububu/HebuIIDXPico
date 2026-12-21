@@ -1,6 +1,10 @@
 # 3B안 설계 결과 · 2026-12-21
 
-상태: **렌더 승인 대기.** Gerber, BOM, CPL은 만들지 않았다. `HARDWARES.md`는 승인 뒤에 갱신한다. 커밋하지 않았다.
+**2026-12-21 배선 후속 수정** [20개 지침 수정 결과](PCB_GENERAL_RULES_REVIEW.md)에 따라 메인과 센서 배선을 변경하고 메인 제작 파일을 다시 생성했다. 아래 3B 초기 결과 이후 In2 +3V3 영역은 축소되었고 현재 실크 경고는 122건이다. 기존 JLC 미리보기는 변경 전 파일 기준이며 새 파일은 업로드하지 않았다.
+
+**2026-12-21 재검사 후 수정** C65·C66 추가로 현재 실장 부품은 143개다. 아래 138개는 초기 기록이다. 변경 내용은 [감사 문서](PCB_CURRENT_AUDIT.md)에 있다.
+
+상태: **메인 PCB의 Gerber, BOM, CPL을 만들었다 (2026-12-21).** 견적 업로드와 주문은 하지 않았다. 렌더 확인과 `HARDWARES.md` 갱신은 뒤로 미뤘다.
 
 ## 사용자 결정 (2026-12-21)
 - RP2040은 **글자가 똑바로 보이게** 0°로 둔다 (−90° 배치 초안은 쓰지 않는다).
@@ -33,8 +37,25 @@
 
 ## 확인하지 못한 것
 - JLC가 C20770803을 실제로 조립해 주는지 (2026-12-21 재고 130개, 2장에 64개)와 실견적.
-- 새 부품의 JLC 미리보기 방향. U5는 다른 "-BL" SOT-23과 같은 +90° 보정을 넣었다.
 - 실물 동작: 원작 펌웨어와 16 MB 플래시, 크리스털 기동.
+
+## 제작 파일 (`pcb/main/production/`, git 제외)
+
+| 파일 | 내용 |
+|---|---|
+| `HebuIIDXPico_main_gerber.zip` | Gerber 11장 (동박 4, 마스크 2, 페이스트 2, 실크 2, 외곽 1), 드릴 2개와 드릴 지도 2장 |
+| `bom.csv` | 138개, C번호 31종 |
+| `positions.csv` | 138개. 윗면 25개, 밑면 113개 |
+
+- **U1 회전 수정:** Fabrication Toolkit의 QFN 기본 보정(+90°)이 C2040에는 맞지 않았다. JLC 도면은 1번 핀이 KiCad와 같은 왼쪽 위다. `FT Rotation Offset` 270을 넣어 CPL 회전을 0°로 맞췄다. U4, U5, Y1은 기본 보정과 기존 보정이 맞았다 (JLC 도면 패드와 보드 패드 차 0.06 mm 이하).
+- 이전에 JLC 미리보기로 확인한 114개 부품은 위치와 회전이 그때와 같다.
+- Gerber는 kicad-cli로 따로 뽑은 것과 같다. 실크만 패드와 겹치는 부분을 잘라내 다르다. 구멍 수도 보드와 같다.
+- JLC 재고 (2026-12-21): 포고 C20770803은 130개로, 기판당 32개라 4장까지 가능하다. 나머지는 8,500개 이상이다.
+- 주문할 때: 4층 1.6 mm, 적층 JLC04161H-7628, 검은 마스크, 흰 실크, ENIG, Standard 양면 PCBA. U1 바닥 패드에 비아 5개가 있어 비아 메움(에폭시 + 도금) 옵션과 추가 비용을 확인한다.
+- **JLC 미리보기 확인 (2026-12-21, 사용자 화면):** 138개 모두 패드 위에 있다. IC 14개와 Y1의 1번 핀 표시, USB-C 입 방향, 핫스왑 소켓 11개의 오목한 쪽이 보드와 맞다.
+- LED D1~D11의 분홍 표시와 부품의 깎인 모서리는 3번 GND이고, 보드 실크의 깎인 모서리는 1번 VDD라 서로 반대쪽에 보인다. 패드 1~4번은 데이터시트와 맞으므로 돌리지 않는다. 주문 메모에 적는다.
+- 포고는 JLC 도면이 SMD 시험점 모양이라 그림이 다르게 보일 수 있다. 밑면에서 끼우고 윗면에서 납땜하는 스루홀 부품이다.
+- 예전 Pico 기판의 제작 파일은 `out/archive/orders/production_old_pico_20261220/`로 옮겼다. 주문에 쓰지 않는다.
 
 ## 다시 만드는 순서
 ```
@@ -42,7 +63,7 @@ python pcb/gen_schematic.py main
 <KiCad python> pcb/gen_layout.py main
 <KiCad python> pcb/route_main.py
 <KiCad python> pcb/art.py
-<KiCad python> pcb/check_main.py out/old/main/HebuIIDXPico_main.kicad_pcb docs/RP2040_PINCHECK.md
+<KiCad python> pcb/check_main.py out/archive/boards/old/main/HebuIIDXPico_main.kicad_pcb docs/RP2040_PINCHECK.md
 uv run --with manifold3d python cad/check_housing.py [1|2|3|4]
 ```
-변경 전 파일: `out/backup_3b/`
+변경 전 파일: `out/archive/boards/backup_3b/`

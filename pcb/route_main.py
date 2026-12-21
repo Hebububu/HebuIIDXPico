@@ -2,9 +2,8 @@
 
 1. 묶음 배선을 먼저 정해 둔다 (잠금: Freerouting이 건드리지 않음). RP2040 둘레는 pcb/mcu.py.
    - 보조 키 4개 (밑면): 칩 왼쪽 비아 → 위로 → y 226~227에서 좌우로 → 각 소켓.
-   - 메인 키 7개 (밑면): 칩 왼쪽 비아 (x 256.6~261.4) → 아래로 → 45°로 칩 앞을 지나 검은 키 사이 틈(x 289~295)으로
-     → 검은 키 줄 위(y 145~147)에서 KEY2·4·6이 비아로 윗면 가로 차선 → 소켓 위 비아
-     → 흰 키 줄 위(y 89~92)에서 KEY1·3·5·7이 그대로 밑면 가로 차선 → 소켓.
+   - 메인 키 7개: SW2·4 사이에 4개, SW4·6 사이에 3개. KEY2·6만 윗면을 거친다.
+   - 보조키 LED 사슬은 밑면 직결.
    - 포트 A·B (윗면): 칩 앞 차선 → 좌우 → 포트 회로 위 (y 166~168)까지.
 2. +5V: In2 면. +5V 패드마다 비아 (잠금).
 3. 나머지 (포트 회로 안, LED 사슬, USB, 탭트, 3V3, DET_B, 디커플링): Freerouting.
@@ -28,6 +27,7 @@ HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
 import copper  # noqa: E402
 import mcu  # noqa: E402
+import power  # noqa: E402
 from gen_layout import INNER_PLANES, add_ground_planes, rot180  # noqa: E402
 
 PCB = HERE / "main" / "HebuIIDXPico_main.kicad_pcb"
@@ -98,29 +98,43 @@ SOCKET = {"/KEY1": (205.72, 78.79), "/KEY3": (247.22, 78.79), "/KEY5": (288.72, 
 
 
 def drop_x(net):
-    return SOCKET[net][0] + 0.43                     # 소켓 패드 안, 스태빌 구멍 A에서 0.7 떨어짐
+    return SOCKET[net][0] + 0.43                     # 스태빌 구멍 A를 피해 내려가는 축
 
 
 def main_keys(o):
-    for k in range(7):
-        net = f"/KEY{k + 1}"
+    """왼쪽 네 선은 SW2·4 사이, 오른쪽 세 선은 SW4·6 사이로 내려간다."""
+    for i, tx in enumerate((247.5, 249.5, 251.5, 253.5, 293, 294, 295), 1):
+        net = f"/KEY{i}"
         ux, vy = mcu.KEY_VIA[net]
-        tx = 289.0 + 1.0 * k                         # 검은 키 SW4·SW6 사이 틈
-        pts = [(ux, KY0 - vy), (ux, 183.0), (tx, 183.0 - (tx - ux))]
+        # 45도 대각선의 수직 간격도 3W 이상 확보
+        bend = 183 + (4 - i if i <= 4 else i - 5) * 0.15
+        pts = [(ux, KY0 - vy), (ux, bend), (tx, bend - abs(tx - ux))]
         sx, sy = SOCKET[net]
         dx = drop_x(net)
-        if net in ("/KEY2", "/KEY4", "/KEY6"):
-            # 검은 키: 비아로 윗면 가로 차선 (멀리 가는 KEY2가 가장 위) → 소켓 위 비아 → 밑면으로 패드
-            lane = {"/KEY2": 147.0, "/KEY4": 146.0, "/KEY6": 145.0}[net]
-            o.track(net, B, path(pts + [(tx, lane)], 0))
+        # 스태빌 구멍을 지나고 소켓 중앙선으로 복귀
+        tail = [(dx, sy + 2.43), (sx, sy + 2), (sx, sy)]
+        if i in (2, 6):
+            # 홀수 키 세로선을 건너는 두 곳만 윗면을 사용한다.
+            lane = 147 if i == 2 else 145
+            o.track(net, B, pts + [(tx, lane)])
             o.via(net, (tx, lane))
-            o.track(net, F, path([(tx, lane), (dx, lane)], 0))
+            o.track(net, F, [(tx, lane), (dx, lane)])
             o.via(net, (dx, lane))
-            o.track(net, B, [(dx, lane), (dx, sy + 0.3)])
+            o.track(net, B, [(dx, lane)] + tail)
         else:
-            # 흰 키: 밑면 그대로. 왼쪽 선일수록 먼저(위에서) 꺾여 멀리 감 → 엇갈림 없음
-            lane = {"/KEY1": 92.0, "/KEY3": 91.0, "/KEY5": 90.0, "/KEY7": 89.0}[net]
-            o.track(net, B, path(pts + [(tx, lane), (dx, lane), (dx, sy + 0.3)], [0, 0, 0, 1.0, 1.0]))
+            lane = {1: 92, 3: 91, 4: 146, 5: 90, 7: 89}[i]
+            o.track(net, B, path(pts + [(tx, lane), (dx, lane), tail[0]], [0, 0, 0.6, 1]) + tail[1:])
+
+
+AUX_LED = [f"/KEY_LED_D{i}" for i in (8, 9, 10)]
+
+
+def aux_led(o):
+    """보조키의 DOUT → 다음 DIN. 세 구간 모두 밑면, 비아 없음."""
+    for i, net in enumerate(AUX_LED):
+        x = 216.63 + 41.5 * i
+        o.track(net, B, [(x, 239.675), (x + 1, 239.675), (x + 12.675, 251.35),
+                         (x + 34.575, 251.35), (x + 40, 245.925), (x + 40, 245.125)])
 
 
 def aux_keys(o):
@@ -130,8 +144,8 @@ def aux_keys(o):
         sx, sy = SOCKET[net]
         up = sx - 2.12                               # 소켓 핀 구멍(Ø3) 왼쪽으로 올라감
         top = sy + 2.3
-        o.track(net, B, path([(px, KY0 - vy), (px, lane), (up, lane), (up, top), (sx, top), (sx, sy + 0.3)],
-                             [1.0, 1.0, 1.0, 0, 0]))
+        o.track(net, B, path([(px, KY0 - vy), (px, lane), (up, lane), (up, top), (sx, top), (sx, sy)],
+                             [1.0, 1.0, 1.0, 0.54]))
 
 
 # USB D+/D−: 결합 차동 쌍 (TI SPRAAR7 §2.3·3.2, SLLA414 §2.1). JLC04161H-7628 적층 (겉층 ↔ In1 프리프레그
@@ -168,13 +182,13 @@ def track_len(pts):
 
 
 def usb(o):
-    j = KY0 - 25.7                                   # J1 신호 패드 줄 (y 274.3)
-    dn1, dp1 = (274.76, KY0 - 24.16), (273.54, KY0 - 28.26)
+    j = KY0 - 25.695                                   # J1 신호 패드 줄 (y 274.305)
+    dn1, dp1 = (273.65, KY0 - 27.85), (272.75, KY0 - 27.85)
     # J1 탈출: D− 5·7번은 패드 위(가장자리 쪽)에서, D+ 6·8번은 패드 아래에서 잇는다
-    dn_f = [[(272.75, j), (272.75, KY0 - 24.67), (273.75, KY0 - 24.67)], [(273.75, j), (273.75, KY0 - 24.67)],
-            [(273.75, KY0 - 24.67), (274.26, KY0 - 24.16), dn1]]
-    dp_f = [[(273.25, j), (273.25, KY0 - 26.72), (272.25, KY0 - 26.72), (272.25, j)],
-            [(273.25, KY0 - 26.72), (273.25, KY0 - 27.97), dp1]]
+    dn_f = [[(272.75, j), (272.75, KY0 - 24.82), (272.9, KY0 - 24.67), (273.6, KY0 - 24.67), (273.75, KY0 - 24.82), (273.75, j)],
+            [(273.75, j), (273.75, KY0 - 27.75), dn1]]
+    dp_f = [[(273.25, j), (273.25, KY0 - 26.72), (272.4, KY0 - 26.72), (272.25, KY0 - 26.57), (272.25, j)],
+            [(273.25, KY0 - 26.72), (273.25, KY0 - 27.35), dp1]]
     for net, segs in (("/USB_DN", dn_f), ("/USB_DP", dp_f)):
         for s in segs:
             o.track(net, F, s, w=USB_NECK)
@@ -188,9 +202,11 @@ def usb(o):
     assert abs(xy["6"][0] - xp) < 1e-3 and abs(xy["4"][0] - xn) < 1e-3 and xp < xn, xy
     y_bot = min(xy["4"][1], xy["6"][1])
     dp2, dn2 = (xp, y_bot - 2.45), (xn, y_bot - 2.45)  # 쌍 비아 (윗면으로), +5V 비아에서 0.6 이상
-    w_b = 0.25
-    o.track("/USB_DP", B, [dp1, (xp, dp1[1] - (dp1[0] - xp)), dp2], w=w_b)
-    o.track("/USB_DN", B, [dn1, (xn, dn1[1] - (dn1[0] - xn)), dn2], w=w_b)
+    w_b = USB_W
+    dp_b = [dp1, (xp, dp1[1] - abs(dp1[0] - xp)), dp2]
+    dn_b = [dn1, (xn, dn1[1] - abs(dn1[0] - xn)), dn2]
+    o.track("/USB_DP", B, dp_b, w=w_b)
+    o.track("/USB_DN", B, dn_b, w=w_b)
     o.via("/USB_DN", dn2)
     o.via("/USB_DP", dp2)
     xg, yg = xy["2"]
@@ -210,15 +226,17 @@ def usb(o):
     dn_off, dp_off = offset_path(center, h), offset_path(center, -h)
     dn_end = [(274.72, ey - 0.23), (274.72, KY0 - 101.09)]               # R5
     dp_end = [(273.76, ey - 0.23), (273.76, KY0 - 101.09)]               # R4
-    # 길이 맞춤 (TI SPRAAR7 §3.3): J1 5·6번 핀 방향 길이를 계산해 짧은 선에 작은 혹 (폭 1.0, 혹마다 +0.83)
+    # 길이 맞춤 (TI SPRAAR7 §3.3): J1 5·6번부터 양쪽 길이를 계산한다. 대칭 인출 시 보정 없음
     # x 280 직선 구간 위쪽, 어긋남이 생기는 커넥터 쪽에 가깝게
-    leg_dn = [(273.75, j), (273.75, KY0 - 24.67), (274.26, KY0 - 24.16), dn1, (xn, dn1[1] - (dn1[0] - xn)), dn2] \
-        + dn_off + dn_end
-    leg_dp = [(273.25, j), (273.25, KY0 - 27.97), dp1, (xp, dp1[1] - (dp1[0] - xp)), dp2] + dp_off + dp_end
+    leg_dn = dn_f[-1][:-1] + dn_b + dn_off + dn_end
+    leg_dp = [(273.25, j)] + dp_f[-1][:-1] + dp_b + dp_off + dp_end
     diff = track_len(leg_dn) - track_len(leg_dp)
     a, f, gap = 1.0, 0.6, 1.0
     gain = 2 * a * (math.sqrt(2) - 1)
-    n = max(0, round(diff / gain))
+    n = round(abs(diff) / gain)
+    if n:
+        a = abs(diff) / (2 * n * (math.sqrt(2) - 1))
+        gain = abs(diff) / n
     x = dp_off[2][0] if diff > 0 else dn_off[2][0]
     side = -1 if diff > 0 else 1                      # 바깥쪽으로: D+는 서쪽, D−는 동쪽
     bumps = []
@@ -235,18 +253,39 @@ def usb(o):
     dp = [dp2] + dp_off + dp_end
     o.track("/USB_DN", F, dn, w=USB_W)
     o.track("/USB_DP", F, dp, w=USB_W)
-    # CC1: D− 밑면 구간을 피해 VBUS 비아 아래로 빼서 R1 쪽 비아까지
-    o.track("/CC1", F, [(274.25, j), (274.25, 270.2), (276.6, 270.2)])
+    # 복귀 비아 옆 양면 GND 연결. 기준면 사이의 바이패스는 C2가 맡는다.
+    for x in (xp - 1.1, xn + 1.1):
+        o.via("GND", (x, dp2[1]))
+    # CC1은 패드 직후부터 D−와 간격을 벌린다.
+    o.track("/CC1", F, [(274.25, j), (274.25, KY0 - 26.55), (274.5, KY0 - 26.8), (274.5, 270.65), (274.95, 270.2), (276.6, 270.2)])
     o.via("/CC1", (276.6, 270.2))
-    o.track("/CC1", B, [(276.6, 270.2), (278.0, 270.18)])          # R1 1번 패드
+    o.track("/CC1", B, [(276.6, 270.2), (278.0, 270.175)])          # R1 1번 패드
     print(f"USB 쌍: 길이 차 {diff:+.2f}mm → 혹 {n}개 (남는 차 {abs(diff) - n * gain:.2f}mm)")
+
+
+# TVS를 지난 SCL·SDA: 패드에서 세로로 나와 비아 → 윗면 → 직렬 저항 앞 비아 (y 위로)
+TVS_EXIT = {"A": {"SDA": [(170.6625, 144.55), (173.2559, 144.55), (175.5998, 146.8939)],
+                  "SCL": [(170.6625, 140.45), (171.9457, 141.7332), (176.1692, 141.7332), (176.432, 141.4704)]},
+            "B": {"SDA": [(375.3375, 140.45), (375.3375, 138.7225), (376.2669, 137.7931)],
+                  "SCL": [(375.3375, 144.55), (374.5575, 143.77), (370.324, 143.77), (370.025, 143.471)]}}
+
+
+def tvs_exit(o, port, end_via=True):
+    """포고에서 바로 갈라져 나가면 TVS가 7 mm 가지 끝에 남는다 → 패드를 지난 뒤에 층을 바꾼다."""
+    for sig, pts in TVS_EXIT[port].items():
+        net, up = f"/P_{sig}_{port}", 1.1 if pts[0][1] > 142.5 else -1.1
+        o.track(net, B, [(pts[0][0], pts[0][1] - up), pts[0]])
+        o.via(net, pts[0])
+        o.track(net, F, pts)
+        if end_via:
+            o.via(net, pts[-1])
 
 
 def tvs(o):
     """포고 → SRV05-4 패드까지 밑면 직선 (비아·분기 없이 먼저 클램프, TI SLVA680 §2). 포트 B는 180° 복사.
     TVS 핀: 1 SCL · 3 SDA (왼쪽 열, 포고 줄과 같은 높이), 6 LED (아래서) · 4 DET (위에서), 2 GND · 5 +5V."""
     cx, cy = 171.8, 142.5                            # gen_layout PORT_A["U13"]
-    lx, rx = cx - 1.14, cx + 1.14
+    lx, rx = cx - 1.1375, cx + 1.1375
     pogo_x = (161.23, 163.77)
     routes = [("SCL", "P_SCL", [(pogo_x[0], 141.23), (169.95, 141.23), (lx, cy - 0.95)]),
               ("SDA", "P_SDA", [(pogo_x[0], 143.77), (169.95, 143.77), (lx, cy + 0.95)]),
@@ -254,16 +293,17 @@ def tvs(o):
               ("DET", "DET", path([(pogo_x[0], 146.31), (rx, 146.31), (rx, cy + 0.95)], 1.0))]
     # TVS를 지난 뒤의 길도 잠근다 (Freerouting이 포고→TVS 선 중간에서 갈라 TVS를 가지로 남기지 않게,
     # 2026-12-18 Codex 재검토): LED = 6번 패드 → 오른쪽 → 아래 R14 2번 패드(밑에서), DET = 4번 패드 → 오른쪽
-    # → R15·R16·R17 1번 패드 (x 190.17 세로로 차례로 지남). SCL·SDA는 왼쪽 열이라 TVS 뒤 비아로 Freerouting.
-    routes += [("LED", "P_LED", path([(rx, cy - 0.95), (174.0, cy - 0.95), (174.0, 124.8), (176.82, 124.8),
-                                      (176.82, 126.0)], [0.5, 0.5, 0.5])),
+    # → R15·R16·R17 1번 패드 (x 190.175 세로로 차례로 지남). SCL·SDA는 왼쪽 열: 패드에서 위·아래로 나와 비아 (아래).
+    routes += [("LED", "P_LED", path([(rx, cy - 0.95), (174.0, cy - 0.95), (174.0, 124.8), (176.825, 124.8),
+                                      (176.825, 126.0)], [0.5, 0.5, 0.5])),
                # DET: PCB 조임 나사 구멍 (183, 142.5, Ø3.4, gen_layout.PCB_CLAMP_SCREWS) 위로 45°로 비켜 감
                ("DET", "DET", path([(rx, cy + 0.95), (180.0, cy + 0.95), (183.47, cy + 0.95 + 3.47),
-                                    (190.17, cy + 0.95 + 3.47), (190.17, 156.0)], 0))]
+                                    (190.175, cy + 0.95 + 3.47), (190.175, 156.0)], [0, 0, 0.6]))]
     for port in ("A", "B"):
         f = (lambda q: q) if port == "A" else (lambda q: rot180(*q))
         for _, net, pts in routes:
             o.track(f"/{net}_{port}", B, [f(q) for q in pts])
+        tvs_exit(o, port)
         o.track("GND", B, [f((lx, cy)), f((lx - 1.06, cy))], w=0.4)
         o.via("GND", f((lx - 1.06, cy)))
         o.track("+5V", B, [f((rx, cy)), f((rx + 1.16, cy))], w=0.4)
@@ -344,14 +384,6 @@ def assert_no_via_in_pad(board):
                            f"{pcbnew.ToMM(v.GetPosition().y):.2f})")
     if bad:
         raise SystemExit("패드 안 비아: " + ", ".join(bad))
-
-
-def vbus(o):
-    """USB-C VBUS 패드 2개 (J1 2·11, 0.5mm 피치 사이) → 바로 아래 비아 → In2 +5V 면.
-    팬아웃이 J1을 피하므로 따로 둔다. CC 비아(y 28.25)보다 아래, D+ 대각선보다 위."""
-    for x in (275.45, 270.55):
-        o.track("+5V", F, [(x, KY0 - 25.7), (x, KY0 - 28.9)], w=0.4)
-        o.via("+5V", (x, KY0 - 28.9))
 
 
 # ------------------------------------------------------------------ 3. Freerouting
@@ -561,7 +593,7 @@ def freeroute(board, fr, passes):
         raise SystemExit("DSN 내보내기 실패")
     # +5V = In2 면, GND = 붓기·In1 면·팬아웃 비아, USB = 잠근 차동 쌍 (다른 선과 0.5 이상: 금지 영역 +0.3)
     # 끝까지 손으로 이은 넷도 뺀다 (Freerouting이 끝난 넷을 다시 이으려다 시간 초과)
-    hand = ["+5V", "GND", "/USB_DP", "/USB_DN", "/CC1"] + mcu.LOCAL_NETS + list(SOCKET)
+    hand = ["+5V", "GND", "/VBUS", "/VBUS_EN", "/VBUS_SS", "/VBUS_ILM", "/USB_DP", "/USB_DN", "/CC1"] + mcu.LOCAL_NETS + list(SOCKET) + AUX_LED
     strip_nets(dsn, hand, pad={"/USB_DP": 300, "/USB_DN": 300}, circles=circles, block=mcu.BLOCK)
     run_freerouting(fr, dsn, ses, int(passes), stripped=hand)
     if not pcbnew.ImportSpecctraSES(work, str(ses)):
@@ -630,9 +662,12 @@ def main():
     o = Out(board)
     main_keys(o)
     aux_keys(o)
+    aux_led(o)
     mcu.route(o)
     mcu.ports(o)
-    vbus(o)
+    power.clear_ground(board)
+    power.usb_input(o)                       # J1 VBUS → eFuse → +5V 면 (팬아웃이 J1을 피하므로 따로 둔다)
+    power.port_off(o)
     usb(o)
     tvs(o)
     print("묶음:", sum(1 for t in o.items if t.GetClass() != "PCB_VIA"), "선분,",
