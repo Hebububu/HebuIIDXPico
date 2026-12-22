@@ -1,7 +1,7 @@
 """메인 PCB를 블렌더 장면(out/blender/pcb_main.blend)으로 만든다. 블렌더 안에서 실행한다.
 
   kicad-cli pcb export glb --subst-models --include-tracks --include-pads --include-zones \
-      --include-silkscreen --include-soldermask -f -o out/blender/main.glb pcb/main/HebuIIDXPico_main.kicad_pcb
+      --include-silkscreen --include-soldermask -f -o out/blender/main.glb pcb/main_v2/HebuIIDXPico_main_v2.kicad_pcb
   blender --background --factory-startup --python cad/pcb_blender.py -- [--render 샘플수]
 
 HDRI(선택): https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/studio_small_08_4k.hdr 를 out/blender/에 둔다.
@@ -491,7 +491,7 @@ def eia96(value):
     return f"{near + 1:02d}" + {-3: "Z", -2: "Y", -1: "X", 0: "A", 1: "B", 2: "C", 3: "D", 4: "E", 5: "F"}[e]
 
 
-pcb_text = (ROOT / "pcb/main/HebuIIDXPico_main.kicad_pcb").read_text(encoding="utf-8")
+pcb_text = (ROOT / "pcb/main_v2/HebuIIDXPico_main_v2.kicad_pcb").read_text(encoding="utf-8")
 values = {}
 for f in pcb_text.split("\n\t(footprint ")[1:]:
     a, b = re.search(r'"Reference" "([^"]*)"', f), re.search(r'"Value" "([^"]*)"', f)

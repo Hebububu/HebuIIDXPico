@@ -26,7 +26,7 @@ w, h = cu.size
 px = w / W                                             # 픽셀/mm
 ring, hole = Image.new("L", cu.size), Image.new("L", cu.size)
 dr, dh = ImageDraw.Draw(ring), ImageDraw.Draw(hole)
-text = (ROOT / "pcb/main/HebuIIDXPico_main.kicad_pcb").read_text(encoding="utf-8")
+text = (ROOT / "pcb/main_v2/HebuIIDXPico_main_v2.kicad_pcb").read_text(encoding="utf-8")
 vias = re.findall(r"\(via\s+\(at ([-\d.]+) ([-\d.]+)\)\s+\(size ([\d.]+)\)\s+\(drill ([\d.]+)\)", text)
 for x, y, size, drill in (map(float, v) for v in vias):
     u = (x - CX + W / 2) * px

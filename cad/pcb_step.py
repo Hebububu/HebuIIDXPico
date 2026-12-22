@@ -25,6 +25,7 @@ CACHE = ROOT / "out" / "pcb_step"
 KICAD_CLI = Path(os.path.expandvars(r"%LOCALAPPDATA%\Programs\KiCad\10.0\bin\kicad-cli.exe"))
 KY0 = 300.0
 TOP_SEAT, BOTTOM_SEAT = 1.59, -0.08       # KiCad STEP에서 윗면·밑면 부품이 앉는 높이
+SOURCE = {"main": "main_v2"}               # 메인은 pcb/main_v2 보드를 쓴다 (pcb/main은 예전 배선)
 OPTIONS = ["--subst-models", "--include-tracks", "--include-pads"]     # 바깥 동박: 배선·패드·비아 (GND 면 제외)
 # 메인 PCB는 아트(검은 마스크 + 노출 금 + 흰 실크)까지 보이게: 붓기·실크·마스크 면을 함께 내보낸다.
 # 마스크가 판을 덮고, 마스크를 연 곳(금 아트·패드·QR)에서만 금색 동박이 보인다 (pcb/art.py)
@@ -36,12 +37,14 @@ def _options(board):
 
 
 def _step(board: str) -> Path:
-    src = PCB / board / f"HebuIIDXPico_{board}.kicad_pcb"
+    name = SOURCE.get(board, board)
+    src = PCB / name / f"HebuIIDXPico_{name}.kicad_pcb"
+    want = " ".join([src.name, *_options(board)])
     out = CACHE / f"{board}.step"
-    stamp = out.with_suffix(".options")             # 옵션이 바뀌어도 다시 내보낸다
+    stamp = out.with_suffix(".options")             # 보드 파일이나 옵션이 바뀌어도 다시 내보낸다
     deps = [src, *(PCB / "lib" / "HebuIIDXPico.3dshapes").glob("*.step")]
     if (out.exists() and out.stat().st_mtime >= max(d.stat().st_mtime for d in deps)
-            and stamp.exists() and stamp.read_text() == " ".join(_options(board))):
+            and stamp.exists() and stamp.read_text() == want):
         return out
     if not KICAD_CLI.exists():
         if out.exists():
@@ -56,7 +59,7 @@ def _step(board: str) -> Path:
         raise SystemExit(f"{board} STEP 내보내기 실패:\n{r.stdout}\n{r.stderr}")
     if missing:
         print(f"{board}: 3D 모델 없는 부품 {len(missing)}개 →", "; ".join(missing[:4]))
-    stamp.write_text(" ".join(_options(board)))
+    stamp.write_text(want)
     print(f"{board}: STEP 내보냄 → {out.relative_to(ROOT)}")
     return out
 

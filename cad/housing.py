@@ -701,7 +701,7 @@ KEY_PCB_GROUPS = {"HRO_TYPE-C": "USB-C", "SW_Hotswap": "핫스왑 소켓", "Pogo
 
 @functools.cache
 def key_pcb_parts():
-    """메인 PCB (pcb/main): 판 + 부품 무리 [(이름, 모양)]. 판 밑면 = Z_PCB0."""
+    """메인 PCB (pcb/main_v2): 판 + 부품 무리 [(이름, 모양)]. 판 밑면 = Z_PCB0."""
     return PS.board("main", P.Z_PCB0, KEY_PCB_GROUPS, "PCB 밑면 수동 부품·IC", top_other="RP2040 회로")
 
 
