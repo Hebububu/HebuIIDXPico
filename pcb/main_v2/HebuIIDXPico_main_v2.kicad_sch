@@ -11870,7 +11870,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "33"
+		(property "Value" "68"
 			(at 164.465 387.985 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -11891,7 +11891,7 @@
 				(hide yes)
 			)
 		)
-		(property "LCSC" "C23140"
+		(property "LCSC" "C27592"
 			(at 162.56 386.08 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -15525,7 +15525,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "4.7k"
+		(property "Value" "3.3k"
 			(at 459.105 382.905 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -15546,7 +15546,7 @@
 				(hide yes)
 			)
 		)
-		(property "LCSC" "C23162"
+		(property "LCSC" "C22978"
 			(at 457.2 381 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -15638,7 +15638,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "4.7k"
+		(property "Value" "3.3k"
 			(at 487.045 382.905 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -15659,7 +15659,7 @@
 				(hide yes)
 			)
 		)
-		(property "LCSC" "C23162"
+		(property "LCSC" "C22978"
 			(at 485.14 381 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -16217,7 +16217,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "33"
+		(property "Value" "100"
 			(at 459.105 441.325 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -16238,7 +16238,7 @@
 				(hide yes)
 			)
 		)
-		(property "LCSC" "C23140"
+		(property "LCSC" "C22775"
 			(at 457.2 439.42 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -19003,7 +19003,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "4.7k"
+		(property "Value" "3.3k"
 			(at 299.085 558.165 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -19024,7 +19024,7 @@
 				(hide yes)
 			)
 		)
-		(property "LCSC" "C23162"
+		(property "LCSC" "C22978"
 			(at 297.18 556.26 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -19116,7 +19116,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "4.7k"
+		(property "Value" "3.3k"
 			(at 327.025 558.165 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -19137,7 +19137,7 @@
 				(hide yes)
 			)
 		)
-		(property "LCSC" "C23162"
+		(property "LCSC" "C22978"
 			(at 325.12 556.26 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -19695,7 +19695,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "33"
+		(property "Value" "100"
 			(at 299.085 616.585 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -19716,7 +19716,7 @@
 				(hide yes)
 			)
 		)
-		(property "LCSC" "C23140"
+		(property "LCSC" "C22775"
 			(at 297.18 614.68 0)
 			(effects
 				(font (size 1.27 1.27))

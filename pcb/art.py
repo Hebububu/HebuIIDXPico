@@ -26,6 +26,7 @@ HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
 from mcu import PARTS as MCU_PARTS  # noqa: E402
 PCB = Path(os.environ.get("ART_PCB", HERE / "main" / "HebuIIDXPico_main.kicad_pcb"))      # ART_PCB: 사본에서 미리보기
+NAME = "main_v2" if "main_v2" in PCB.name else "main"
 LOGO = HERE / "art_local" / "beatmania_iidx_logo.json"
 KY0 = 300.0
 MM = pcbnew.FromMM
@@ -219,6 +220,18 @@ HIDE_REFS = {"main": ("SW12", "SW13", "SW14", "R44", "R45", *MCU_PARTS)}   # 택
 # 나사 구멍·핀 번호와 LED 직렬 저항을 피하는 실크 오프셋 (mm)
 REF_SHIFT = {"tt_pad": {"J1": (2.5, 0.0)}, "main": {"D1": (2.15, 1.4), "R39": (0, 2.95), "C66": (-1.6, 0),
                                                        "R1": (-3.2, 0), "C67": (0, 3.0), "R41": (0, -2.9), "C68": (2.0, 0), "D12": (-3.9, 0), "D13": (3.9, 0)}}
+HIDE_REFS["main_v2"] = HIDE_REFS["main"]
+# v2: 번호가 옆 부품·패드·비아 구멍·다른 번호에 걸리지 않는 자리. 포고는 두 줄의 바깥쪽에 핀과 나란히 놓는다
+REF_SHIFT["main_v2"] = {
+    **REF_SHIFT["main"], **{f"D{i}": (0.1, 0) for i in range(2, 12)}, "C66": (0, 0),
+    **{f"J{100 * u + i}": (-2.7 if (i % 2 == 1) == (u == 1) else 2.7, 2.3) for u in (1, 2) for i in range(1, 17)},
+    "C2": (-0.1, -0.3), "C4": (-0.3, 0), "C21": (-0.5, 0.1), "C24": (-0.5, 0), "C41": (0.4, -0.1),
+    "C44": (0.5, 0.1), "C67": (0.3, 3.3), "D1": (1.45, 2.4), "J1": (-0.2, 0.1), "R1": (-3.2, 0.1),
+    "U6": (0.5, 3.9), "U10": (-1.1, 3.2), "U13": (0.2, 0), "U20": (-1, 2.3), "U22": (0.1, 0.2),
+    "U23": (-0.2, 0),
+}
+# v2: 서로 맞닿는 0402 외곽선은 실크에서 뺀다 (번호도 없는 RP2040 회로 부품)
+OUTLINE_OFF = {"main_v2": ("R4", "R5", "R6", "C50", "C52", "C53", "C54", "C55", "C59", "C62")}
 SILK = (pcbnew.F_SilkS, pcbnew.B_SilkS)
 
 
@@ -247,6 +260,36 @@ def serif_refs(a, name):
                 a.text(g.GetText(), pcbnew.ToMM(q.x), KY0 - pcbnew.ToMM(q.y), h=1.0, layer=SILK[0 if front else 1],
                        angle=g.GetDrawRotation().AsDegrees())
     return n
+
+
+def clear_silk_vias(a):
+    """실크에 구멍이 걸리는 스티칭 GND 비아를 가장 가까운 빈자리로 옮긴다 (신호·귀환·잠근 비아는 그대로)."""
+    from copper import Space
+    b, r = a.b, MM(0.3 / 2 + 0.1)
+    sp, prot, gnd = Space(b, ("U1", "J1")), protected_vias(b), b.FindNet("GND")
+    silk = [d.GetEffectiveShape(d.GetLayer()) for d in b.GetDrawings() if d.GetLayer() in SILK]
+    moved = []
+    for t in list(b.GetTracks()):
+        if t.GetClass() != "PCB_VIA" or t.GetNetname() != "GND" or t.IsLocked() or t.m_Uuid.AsString() in prot:
+            continue
+        p = pcbnew.VECTOR2I(t.GetPosition())
+        if not any(s.Collide(p, r) for s in silk):
+            continue
+        ends = [u for u in b.GetTracks() if u.GetClass() != "PCB_VIA" and u.GetNetname() == "GND" and p in (u.GetStart(), u.GetEnd())]
+        if ends:                                             # 패드에서 나온 선의 끝: 옮기면 끊긴다
+            continue
+        t.SetPosition(pcbnew.VECTOR2I(0, 0))
+        spots = sorted((dx * dx + dy * dy, dx, dy) for dx in range(-20, 21) for dy in range(-20, 21))
+        for _, dx, dy in spots:
+            q = pcbnew.VECTOR2I(p.x + MM(dx * 0.1), p.y + MM(dy * 0.1))
+            if not any(s.Collide(q, r) for s in silk) and sp.via_ok(q, MM(0.3), gnd, MM(0.35)):
+                t.SetPosition(q)
+                moved.append((round(pcbnew.ToMM(p.x), 2), round(pcbnew.ToMM(p.y), 2), dx / 10, dy / 10))
+                break
+        else:
+            t.SetPosition(p)
+            print("  옮길 자리가 없는 비아", pcbnew.ToMM(p.x), pcbnew.ToMM(p.y))
+    return moved
 
 
 def remove_old(board):
@@ -335,10 +378,17 @@ def main():
                 removed += 1
     info = out["info"]
     back_silk(a, (info["qr"][0], info["qr"][1], info["qr_size"]))
-    print("세리프 부품 번호:", serif_refs(a, "main"))
-    for name, ref, dx in (("CK", "TP1", -0.2), ("IO", "TP2", 0.0), ("RUN", "TP3", 0.7), ("GND", "TP4", 0.0)):      # 윗면 시험 패드 (SWD, RUN)
+    print("세리프 부품 번호:", serif_refs(a, NAME))
+    for ref in OUTLINE_OFF.get(NAME, ()):
+        fp = board.FindFootprintByReference(ref)
+        for g in list(fp.GraphicalItems()):
+            if g.GetLayer() in SILK:
+                g.SetLayer(pcbnew.B_Fab if fp.IsFlipped() else pcbnew.F_Fab)
+    for name, ref, dx in (("CK", "TP1", -0.2), ("IO", "TP2", 0.0), ("RUN", "TP3", 0.7), ("GND", "TP4", -0.9 if NAME == "main_v2" else 0.0)):      # 윗면 시험 패드 (SWD, RUN)
         a.text(name, MCU_PARTS[ref][0] + dx, KY0 - MCU_PARTS[ref][1] - 1.6, h=1.0, layer=pcbnew.F_SilkS)
     a.flush_text()
+    if NAME == "main_v2":
+        print("실크를 비켜 옮긴 GND 비아:", clear_silk_vias(a))
     board.BuildConnectivity()                    # 지운 비아·옛 아트를 연결 정보에서 빼야 채우기가 안전
     pcbnew.ZONE_FILLER(board).Fill(board.Zones())
     pcbnew.SaveBoard(str(PCB), board)
