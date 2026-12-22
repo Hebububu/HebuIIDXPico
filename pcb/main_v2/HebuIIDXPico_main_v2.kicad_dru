@@ -1,0 +1,9 @@
+(version 1)
+(rule "edge 0.3"
+	(constraint edge_clearance (min 0.3mm)))
+(rule "inner plane edge 0.5"
+	(condition "A.Layer == 'In1.Cu' || A.Layer == 'In2.Cu' || B.Layer == 'In1.Cu' || B.Layer == 'In2.Cu'")
+	(constraint edge_clearance (min 0.5mm)))
+(rule "reverse-mount LED cutout"
+	(condition "A.memberOfFootprint('D*') || B.memberOfFootprint('D*')")
+	(constraint edge_clearance (min 0.2mm)))
