@@ -24,6 +24,11 @@ Based on [whowechina/iidx_pico](https://github.com/whowechina/iidx_pico).
 ## Key Unit
 <img src="docs/images/keys.jpg" width="70%">
 
+### Hot-Swap Switches
+Kailh MX sockets on the back of the PCB. Pull a switch out and push a new one in, no soldering.
+
+<img src="docs/images/hotswap_switch.jpg" width="49%"> <img src="docs/images/hotswap_socket.jpg" width="49%">
+
 ## Turntable Unit
 220 mm disc, two 6705-2RS bearings, and a TMAG5273 Hall angle sensor.
 
@@ -63,6 +68,9 @@ python pcb/export_review.py --open
 * Arvo font ([OFL](pcb/lib/fonts/OFL-Arvo.txt))
 
 ## License
-The original project is [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/), and those terms apply to everything derived from it: credit the author, no commercial use.
+[CC BY-NC 4.0](LICENSE), the same as the original: credit both authors, no commercial use.
+
+* Based on [iidx_pico](https://github.com/whowechina/iidx_pico) by whowechina, with a redesigned PCB and housing.
+* Third-party files, such as fonts and component models, keep their own licenses.
 
 beatmania IIDX is a trademark of Konami. This is a fan project, not affiliated with Konami.
