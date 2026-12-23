@@ -150,7 +150,7 @@ def unit(which):
     np.savez(OUT / f"{which}.npz", **arrays)
     info = {"parts": items, "Z_PCB0": P.Z_PCB0, "PCB_T": P.PCB_T, "datum": P.KEY_BASE_DATUM, "DATUM_D": P.DATUM_D,
             "keys": P.MAIN_KEYS + P.AUX_KEYS, "Z_PAD0": P.Z_BASE - P.PAD_BOARD[2],
-            "Z_SENSOR0": H.zr(-1.0) - 0.6 - P.SENSOR_BOARD[2]}
+            "Z_SENSOR0": H.zr(0.4) - P.SENSOR_GAP - P.SENSOR_BOARD[2]}
     (OUT / f"{which}.json").write_text(json.dumps(info, ensure_ascii=False, indent=1), encoding="utf-8")
     tris = sum(len(a) for k, a in arrays.items() if k.endswith("_f"))
     print(which, len(items), "부품", tris, "삼각형", round(time.time() - t0, 1), "s", flush=True)
