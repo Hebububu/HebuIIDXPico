@@ -18,6 +18,7 @@ HERE = Path(__file__).parent
 OUT = HERE.parent / "out" / "pcb" / "review"
 KICAD_CLI = os.path.expandvars(r"%LOCALAPPDATA%\Programs\KiCad\10.0\bin\kicad-cli.exe")
 BOARDS = [("main", "키 유닛 메인 PCB"), ("tt_pad", "턴테이블 패드 보드"), ("tt_sensor", "턴테이블 센서 보드")]
+FOLDER = {"main": "main_v2"}      # 메인은 pcb/main_v2 보드를 쓴다 (pcb/main은 예전 배선)
 
 
 def run(*args):
@@ -139,7 +140,7 @@ def export_layout(pcb, suffix, side, layers, extra):
 
 def refresh_layout(b):
     """페이지의 다른 내용은 두고 층 그림과 그 버전 번호(브라우저 캐시 방지)만 바꾼다."""
-    pcb = next((HERE / b).glob("*.kicad_pcb"))
+    pcb = next((HERE / FOLDER.get(b, b)).glob("*.kicad_pcb"))
     with ThreadPoolExecutor(4) as ex:
         names = list(ex.map(lambda v: export_layout(pcb, *v), layout_views(b)))
     index = OUT / "index.html"
@@ -158,7 +159,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     tabs, panes = [], []
     for b, title in BOARDS:
-        sch = next((HERE / b).glob("*.kicad_sch"))
+        sch = next((HERE / FOLDER.get(b, b)).glob("*.kicad_sch"))
         run("sch", "export", "svg", "--exclude-drawing-sheet", "-o", str(OUT), str(sch))
         run("sch", "export", "pdf", "-o", str(OUT / f"{sch.stem}.pdf"), str(sch))
         svg = f"{sch.stem}.svg"

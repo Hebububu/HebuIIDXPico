@@ -17,7 +17,7 @@ import power  # noqa: E402
 sys.stdout.reconfigure(encoding="utf-8")
 F, B = pcbnew.F_Cu, pcbnew.B_Cu
 mm = pcbnew.ToMM
-new = pcbnew.LoadBoard(str(Path(__file__).parent / "main" / "HebuIIDXPico_main.kicad_pcb"))
+new = pcbnew.LoadBoard(str(Path(__file__).parent / "main_v2" / "HebuIIDXPico_main_v2.kicad_pcb"))
 old = pcbnew.LoadBoard(sys.argv[1])
 fails = []
 

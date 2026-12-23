@@ -1,6 +1,6 @@
 # HebuIIDXPico — 하드웨어 구조
 
-> **2026-12-20 주문 기준**은 [JLC 발주표](docs/JLC_ORDER.md)와 `out/archive/orders/JLCPCB`다. 아래 구형 손나사·압입·원반·제작 메모보다 우선한다.
+> **주문 기준은 [JLC 일괄 주문 안내](docs/JLC_BATCH.md)와 `out/JLC_batch.zip`이다.** 메인 기판은 `pcb/main_v2`(RP2040 직접 실장)다. 아래에 남은 Raspberry Pi Pico 실장, 손나사·압입·원반·제작 메모는 이전 설계 기록이며, 주문 안내와 다르면 주문 안내를 따른다.
 
 원작 [whowechina/iidx_pico](https://github.com/whowechina/iidx_pico)(CC-NC)를 기반으로 한 **IIDX 아케이드 치수 + MX 핫스왑** 파생 버전의 하드웨어 구조 결정 문서.
 도면: [`docs/module_layout_A.html`](docs/module_layout_A.html) (평면도, 단면도, 이음 상세, 1P/2P 전환, 핀 배치, 치수표)
@@ -529,15 +529,15 @@
     - 뒷면 깃허브 QR (금, 표준 극성 = 금 바탕 + 검은 점, 여백 4칸 = 18.5mm 금 사각형): 밑에서 볼 때 오른쪽 부품 없는 곳 (x 203.6~222.1), 위에 라이선스·상표, 아래에 펌웨어·포고·적층 글 (2026-12-19 옮김), 다른 넷 패드에서 19.7mm. 렌더에서 판독 확인. 투명 레진 밑판 너머 실제 판독은 시제품에서 확인
     - 보드 적층 정보 (`gen_layout.write_stackup`): JLC04161H-7628 두께 + 검은 마스크·흰 실크·ENIG (3D 렌더 색과 같음)
     - 실크에는 부품 참조 번호만 (LCSC 번호 등 필드 숨김), 나사 구멍·피듀셜·택트 번호도 숨김
-  - 제작 파일: Fabrication Toolkit → `pcb/main/production/` (Gerber zip, bom.csv, positions.csv). 2026-12-18 DRC 오류 0 · 미연결 0 · 회로도 일치, 경고는 실크 겹침(참조 글자)만
+  - 제작 파일 (예전 메인, 지금은 `out/archive/orders/pcb-main_production_2026-12-21/`에 보관): Fabrication Toolkit → `pcb/main/production/` (Gerber zip, bom.csv, positions.csv). 2026-12-18 DRC 오류 0 · 미연결 0 · 회로도 일치, 경고는 실크 겹침(참조 글자)만
   - In1 GND 면은 외곽에서 0.55mm 안쪽까지 연속. 신호가 층을 바꾸는 지점에 귀환용 GND 비아를 둔다 (`copper.stitch_returns`)
   - Pico 아래 비아는 양면 솔더마스크로 덮고 TP2·TP3·TP6 납땜 구멍은 노출한다. 재배선 시에는 Pico 밑면 테스트 패드와 비아 간격을 다시 확인한다
   - 스위치·스태빌 구멍 위치는 `cad/params.py`에서 계산한 값과 자동 비교 (`verify_main`)
   - 패드 보드 12 × 32 위(메인 PCB 밑면)는 포고만 (`check_pad_board_zones`). 패드 보드 **밑면 단면 실장** J2·J3와 전용 홈이 있는 턴테이블 밑판을 함께 사용한다.
   - 센서 보드: TMAG5273 중심 = 회전축 (0, YC), JST-SH는 밑면 앞쪽 가장자리 (입구는 +Y 축 중심 방향, 기둥에 넣기 전에 연결)
 - [ ] **포트 B 포고 배치 (cad)**: `cad/housing.py`의 `JOINT_B = joint_features(2·KEY_XC − JOINT_X)`는 포트 A를 옆으로 옮긴 것이라 포고 순서가 §3.2(180° 회전 복사)와 다르다. PCB는 180° 회전으로 배치했다 (포고 위치 집합은 같아 모델 모양에는 차이 없음, 핀 번호 대응만 다름)
-- [x] 제작 파일 (2026-12-18): `pcb/main/production/` (Fabrication Toolkit). 올릴 파일은 Gerber zip · `bom.csv` · `positions.csv`만 (`designators.csv`는 BOM 아님). 핫스왑 소켓 CPL 위치는 스위치 중심이 아니라 소켓 몸통 중심이어야 해서 `FT Position Offset` 0.75,3.95 (gen_schematic). 2026-12-20 JLC 미리보기로 `FT Rotation Offset` 추가: 소켓 11개 180 (몸통 오목한 쪽이 가운데 구멍 쪽), 74AHCT1G125·SY6280·SRV05-4 8개 90 (JLC 풋프린트 -BL)
-- [ ] **JLC 주문 (메인 PCB)**: FR-4 4층 238.6 × 228.5, 1.6mm, 겉 1oz / 안 0.5oz, 적층 **JLC04161H-7628** (USB 쌍 계산 기준, 다른 적층으로 바꾸지 말 것), 녹색 / 흰 실크, ENIG 권장 (포고·0.5mm 피치), 비아 덮음(tented) 양면, 채움 없음, **Standard PCBA 양면**, JLC 레일 추가 (5mm 이상), 배치 확인 켬. 결제 전 JLC 미리보기에서: 소켓 11개 위치·방향, 역실장 LED 11개가 창으로 향하는지와 1번 핀(+5V), SOT-23 1번 핀, USB-C 입 방향과 쉘 다리 4개 납땜, U1(Pico) 없음 (114개 부품). PCB·PCBA 주문 메모는 Codex 검토(2026-12-18) 안을 쓴다: 금 아트·QR은 의도된 마스크 개방(GND 위 ENIG), CAM이 바꾸기 전 연락, LED 창 11개는 비도금, Ø3.2 원형 구멍 6개는 도금, 포고·소켓 쪽 2차 리플로 공정 확인
+- [x] 제작 파일 (2026-12-18, 예전 메인. **주문에는 `out/JLC_batch`만 쓴다**): `pcb/main/production/` (Fabrication Toolkit). 올릴 파일은 Gerber zip · `bom.csv` · `positions.csv`만 (`designators.csv`는 BOM 아님). 핫스왑 소켓 CPL 위치는 스위치 중심이 아니라 소켓 몸통 중심이어야 해서 `FT Position Offset` 0.75,3.95 (gen_schematic). 2026-12-20 JLC 미리보기로 `FT Rotation Offset` 추가: 소켓 11개 180 (몸통 오목한 쪽이 가운데 구멍 쪽), 74AHCT1G125·SY6280·SRV05-4 8개 90 (JLC 풋프린트 -BL)
+- [ ] **JLC 주문 (메인 PCB)** (아래는 2026-12-18 조건. 마스크 색 등 현행 조건은 `docs/JLC_BATCH.md`): FR-4 4층 238.6 × 228.5, 1.6mm, 겉 1oz / 안 0.5oz, 적층 **JLC04161H-7628** (USB 쌍 계산 기준, 다른 적층으로 바꾸지 말 것), 녹색 / 흰 실크, ENIG 권장 (포고·0.5mm 피치), 비아 덮음(tented) 양면, 채움 없음, **Standard PCBA 양면**, JLC 레일 추가 (5mm 이상), 배치 확인 켬. 결제 전 JLC 미리보기에서: 소켓 11개 위치·방향, 역실장 LED 11개가 창으로 향하는지와 1번 핀(+5V), SOT-23 1번 핀, USB-C 입 방향과 쉘 다리 4개 납땜, U1(Pico) 없음 (114개 부품). PCB·PCBA 주문 메모는 Codex 검토(2026-12-18) 안을 쓴다: 금 아트·QR은 의도된 마스크 개방(GND 위 ENIG), CAM이 바꾸기 전 연락, LED 창 11개는 비도금, Ø3.2 원형 구멍 6개는 도금, 포고·소켓 쪽 2차 리플로 공정 확인
 - [x] **소켓 받침 기둥 ↔ 키 LED 간섭 (cad)**: 기둥을 (0, 10) · (6, −5) · (−4, −8.5)(회전 전)로 옮김. 폼은 KiCad 부품 외곽으로 따냄. 원래 메모:: `SOCKET_POSTS`의 (0, −4.5) 기둥(Ø4, PCB 밑 0.1까지)이 역실장 LED 자리(스위치 중심 기준 LED 창 쪽 5.08, 몸체 3.2 × 2.8, 패드 x ±2.05~3.4)와 겹친다. 예: (±5.5, −4.5) 두 개로 옮기거나 LED 자리를 피해 따낸다. 흡음 폼도 LED 자리 따냄
 - [ ] 포고 핀 BWCD-L3.5W2.0H1.0의 행정(H1.0이 행정인지) 데이터시트 확인 → 3mm 간격에서 압축량 맞춤
 - [ ] SY6280AAC I_LIM = 6800 / R_SET 공식 데이터시트 확인 (6.8kΩ → 약 1A)
