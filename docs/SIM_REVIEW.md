@@ -1,7 +1,7 @@
 # 데이터시트 기반 간섭 시뮬레이션 (2026-12-22)
 
 대상: `pcb/main_v2` (`.kicad_pcb` `fd24991ee0e1`, `.kicad_sch` `014d420146af`), `pcb/tt_pad` (`32083634ebc7`), `pcb/tt_sensor` (`cc51c485083b`).
-이 해시는 처음 해석에 쓴 보드다. 해석 뒤 제안 2·3번(R14·R34 100Ω, R3 68Ω)을 반영해 `18be1e8213bb`·`63a2cb21ff43`이 됐고, [감사](SIM_AUDIT.md) 뒤 버튼 밑면 배선 7개를 벌려 보드는 **`dce6b32c876d`**가 됐다(회로도는 그대로). 감사에서 고친 값은 이 문서에 반영했다. 주문 묶음 `out/JLC_batch`와 `pcb/main`은 고치지 않았다. 스크립트와 출력은 `out/work/2026-12-22_sim-datasheet/`, 그림은 `out/renders/main-v2-sim-review.html`.
+이 해시는 처음 해석에 쓴 보드다. 해석 뒤 제안 2·3번(R14·R34 100Ω, R3 68Ω)을 반영해 `18be1e8213bb`·`63a2cb21ff43`이 됐고, [감사](SIM_AUDIT.md) 뒤 버튼 밑면 배선 7개를 벌려 보드는 **`dce6b32c876d`**가 됐다(회로도는 그대로). 감사에서 고친 값은 이 문서에 반영했다. 주문 묶음 `out/JLC_batch`와 `pcb/main`은 고치지 않았다. 스크립트와 출력은 `out/archive/pcb-work/2026-12-22_sim-datasheet/`, 그림은 `out/renders/main-v2-sim-review.html`.
 
 출처 표시: `[공]` 데이터시트, `[측]` 보드 파일, `[계]` 계산, `[추]` 추정. 데이터시트 파일은 `out/reference/datasheets/`에 있다.
 

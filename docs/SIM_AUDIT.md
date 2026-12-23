@@ -1,7 +1,7 @@
 # 간섭 시뮬레이션 감사 (2026-12-22)
 
-대상: [SIM_REVIEW.md](SIM_REVIEW.md)와 `out/work/2026-12-22_sim-datasheet/`. 보드는 `pcb/main_v2` (`.kicad_pcb` `18be1e8213bb`, `.kicad_sch` `63a2cb21ff43`)이다.
-보드, 회로도, 주문 묶음, `SIM_REVIEW.md`는 고치지 않았다. 계산은 `out/work/2026-12-22_sim-audit/`에, 비교 그림은 `out/renders/main-v2-sim-audit.html`에 있다.
+대상: [SIM_REVIEW.md](SIM_REVIEW.md)와 `out/archive/pcb-work/2026-12-22_sim-datasheet/`. 보드는 `pcb/main_v2` (`.kicad_pcb` `18be1e8213bb`, `.kicad_sch` `63a2cb21ff43`)이다.
+보드, 회로도, 주문 묶음, `SIM_REVIEW.md`는 고치지 않았다. 계산은 `out/archive/pcb-work/2026-12-22_sim-audit/`에, 비교 그림은 `out/renders/main-v2-sim-audit.html`에 있다.
 
 > 이 문서의 본문은 반영하기 전 상태의 기록이다. 그 뒤 §9의 문장을 `SIM_REVIEW.md`에 반영했고 버튼 배선을 벌렸다. 결과는 §11에 있다.
 
@@ -226,7 +226,7 @@ PWM 시점이 LED마다 제각각이면 평균 0.5 A에서도 순간값은 약 0
 - `SIM_REVIEW.md`에 §9의 문장 12개를 반영했다.
 - `pcb/main_v2` 보드에서 **밑면 버튼 배선 7개**(KEY3·4·5·6, AUX1·3·4)를 벌렸다. 보드 해시는 `18be1e8213bb` → `dce6b32c876d`, 회로도는 그대로다. 비아, 부품, 윗면 배선, 금색 아트, 다른 넷은 바뀌지 않았다. DRC 오류 0(라이브러리 경고 10개는 전과 같음), 미연결 0, ERC 0.
 - `route_v2.py`의 좌표도 같게 고쳤다. 다시 돌려 보지는 않았다(돌리면 보드를 덮어쓴다).
-- 스크립트와 수정 전 파일은 `out/work/2026-12-22_audit-apply/`에 있다.
+- 스크립트와 수정 전 파일은 `out/archive/pcb-work/2026-12-22_audit-apply/`에 있다.
 
 이웃 12개가 동시에 닫힐 때의 최저 전압이다. 괄호는 이웃들의 최저점이 모두 겹친다고 본 하한이다. 전이 0.3 ns, 스위치 3 pF.
 

@@ -2,7 +2,7 @@
 
 ## 전원 입력 보완 · 2026-12-21
 
-현재 보드 SHA-256 앞 12자는 main **2C6B0B602C4D**, tt_pad **32083634EBC7**, tt_sensor **CC51C485083B**다. 수정 전 파일과 스크립트, Codex 원문은 `out/work/2026-12-21_power-input/`에 있다. 배치·배선은 `pcb/power.py`다. 아래 "독립 재검사 후 수정"은 이 수정 전의 기록이다.
+현재 보드 SHA-256 앞 12자는 main **2C6B0B602C4D**, tt_pad **32083634EBC7**, tt_sensor **CC51C485083B**다. 수정 전 파일과 스크립트, Codex 원문은 `out/archive/pcb-work/2026-12-21_power-input/`에 있다. 배치·배선은 `pcb/power.py`다. 아래 "독립 재검사 후 수정"은 이 수정 전의 기록이다.
 
 | 항목 | 전 | 후 |
 |---|---|---|
